@@ -1,0 +1,21 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show appFlavor;
+import 'package:package_info_plus/package_info_plus.dart';
+
+import 'core/update/release_ini.dart';
+
+/// Which of the two apps this build is.
+abstract final class AppInfo {
+  static String version = '';
+
+  /// `--dart-define=APP_FORM=tv` runs the TV interface without the Android
+  /// flavor, e.g. on the iOS simulator.
+  static const _form = String.fromEnvironment('APP_FORM');
+  static final isTv = (_form.isEmpty ? appFlavor : _form) == 'tv';
+  static AppPlatform get platform => isTv ? AppPlatform.tv : AppPlatform.mobile;
+
+  static Future<void> load() async => version = (await PackageInfo.fromPlatform()).version;
+
+  @visibleForTesting
+  static void setVersion(String v) => version = v;
+}
