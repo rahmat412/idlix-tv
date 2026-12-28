@@ -54,10 +54,7 @@ abstract final class ReleaseIni {
     return 0;
   }
 
-  /// The published version is authoritative: any mismatch offers an update,
-  /// which also allows rolling a bad release back.
-  static bool isUpdateRequired(String current, String remote) {
-    final r = normalize(remote);
-    return r.isNotEmpty && normalize(current).toLowerCase() != r.toLowerCase();
-  }
+  /// Only a newer version is an update. This app's own releases can be ahead of
+  /// the published list, and must not be replaced by something older.
+  static bool isUpdateRequired(String current, String remote) => compare(remote, current) > 0;
 }

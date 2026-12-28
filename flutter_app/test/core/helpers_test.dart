@@ -117,7 +117,8 @@ link='https://example.com/m.apk?a=b'
     expect(ReleaseIni.compare('1.0.10', '1.0.9'), 1);
     expect(ReleaseIni.compare('v1.0', '1.0.0'), 0);
     expect(ReleaseIni.isUpdateRequired('1.0.9', 'v1.0.9'), isFalse);
-    expect(ReleaseIni.isUpdateRequired('1.0.9', '1.0.8'), isTrue);
+    expect(ReleaseIni.isUpdateRequired('1.0.9', '1.0.8'), isFalse);
+    expect(ReleaseIni.isUpdateRequired('1.0.9', 'v1.0.10'), isTrue);
     expect(ReleaseIni.isUpdateRequired('1.0.9', ''), isFalse);
   });
 }
