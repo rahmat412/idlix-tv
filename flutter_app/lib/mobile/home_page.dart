@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
+import '../core/repository/my_list.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
@@ -49,17 +50,22 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_feed, WatchHistoryStore.instance]),
+    listenable: Listenable.merge([_feed, WatchHistoryStore.instance, MyList.instance]),
     builder: (context, _) {
       final s = S.current;
       final history = WatchHistoryStore.instance.unfinished;
+      final myList = MyList.instance.value;
+      final nothingSaved = history.isEmpty && myList.isEmpty;
       final hero = _feed.content.where((r) => !r.$1.series).firstOrNull?.$2.take(5).toList();
-      if (_feed.isEmpty && _feed.loading && history.isEmpty) return const Spinner();
+      if (_feed.isEmpty && _feed.loading && nothingSaved) return const Spinner();
       return RefreshIndicator(
         color: AppColors.red,
-        onRefresh: () =>
-            Future.wait([_feed.load(), WatchHistorySync.instance.refresh(force: true)]),
-        child: _feed.isEmpty && !_feed.loading && history.isEmpty
+        onRefresh: () => Future.wait([
+          _feed.load(),
+          WatchHistorySync.instance.refresh(force: true),
+          MyList.instance.refresh(force: true),
+        ]),
+        child: _feed.isEmpty && !_feed.loading && nothingSaved
             ? Column(children: [
                 const SafeArea(bottom: false, child: HomeHeader()),
                 Expanded(
@@ -81,6 +87,7 @@ class _HomePageState extends State<HomePage> {
                       itemBuilder: (_, i) => HistoryCard(history[i], width: 160)),
                   ),
                 ],
+                if (myList.isNotEmpty) PosterRow(s.myList, myList),
                 if (_feed.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),

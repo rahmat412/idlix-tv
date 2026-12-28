@@ -197,12 +197,13 @@ class TvHero extends StatelessWidget {
 
 /// Hero plus rows: Home, Movies and Series.
 class TvFeedPage extends StatefulWidget {
-  const TvFeedPage(this.rows, {super.key, this.feed, this.history});
+  const TvFeedPage(this.rows, {super.key, this.feed, this.history, this.myList});
   final List<FeedRow> rows;
   final HomeFeed? feed;
 
   /// Shown under the hero on Home.
   final ValueNotifier<List<WatchHistoryItem>>? history;
+  final ValueNotifier<List<MediaItem>>? myList;
 
   @override
   State<TvFeedPage> createState() => _TvFeedPageState();
@@ -225,13 +226,14 @@ class _TvFeedPageState extends State<TvFeedPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_feed, widget.history]),
+    listenable: Listenable.merge([_feed, widget.history, widget.myList]),
     builder: (context, _) {
       final s = S.current;
       if (_feed.isEmpty && _feed.loading) return const TvLoading();
       final history = [
         for (final i in widget.history?.value ?? const <WatchHistoryItem>[]) if (i.isUnfinished) i,
       ];
+      final myList = widget.myList?.value ?? const <MediaItem>[];
       return ListView(
         padding: const EdgeInsets.only(bottom: 32),
         // Rows above and below must exist for the D-pad to reach them.
@@ -251,6 +253,10 @@ class _TvFeedPageState extends State<TvFeedPage> {
           if (history.isNotEmpty)
             TvRow(title: s.continueWatching, height: 147, children: [
               for (final i in history) TvHistoryCard(i, key: ValueKey(i.contentId)),
+            ]),
+          if (myList.isNotEmpty)
+            TvRow(title: s.myList, height: 212, children: [
+              for (final m in myList) TvPosterCard(m, key: ValueKey((m.isSeries, m.slug))),
             ]),
           for (final (row, items) in _feed.content)
             TvRow(title: row.title, height: 212, children: [

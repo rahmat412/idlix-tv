@@ -70,6 +70,20 @@ class DetailController extends ChangeNotifier {
   String get slug => series?.slug ?? movie?.slug ?? args.slug;
   String get title => series?.title ?? movie?.title ?? '';
 
+  /// The title as it is kept in My List.
+  MediaItem? get listEntry {
+    final m = movie, d = series;
+    if (d != null) {
+      return MediaItem(
+        id: d.id, title: d.title, slug: d.slug, contentType: 'tv_series',
+        posterPath: d.posterPath, releaseDate: d.firstAirDate, voteAverage: d.voteAverage);
+    }
+    if (m == null) return null;
+    return MediaItem(
+      id: m.id, title: m.title, slug: m.slug, posterPath: m.posterPath,
+      releaseDate: m.releaseDate, voteAverage: m.voteAverage, quality: m.quality);
+  }
+
   @override
   void notifyListeners() {
     if (!_disposed) super.notifyListeners();

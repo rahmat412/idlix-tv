@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/models/catalog.dart';
+import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_store.dart';
@@ -36,7 +37,6 @@ class _DetailPageState extends State<DetailPage> {
   final _playerKey = GlobalKey();
   bool _fullscreen = false;
   bool _editingPosition = false;
-  bool _inMyList = false;
   bool _overviewOpen = false;
 
   @override
@@ -161,9 +161,9 @@ class _DetailPageState extends State<DetailPage> {
         ]),
       );
     }
-    return ValueListenableBuilder(
-      valueListenable: DownloadStore.instance,
-      builder: (context, _, _) => CustomScrollView(slivers: [
+    return ListenableBuilder(
+      listenable: Listenable.merge([DownloadStore.instance, MyList.instance]),
+      builder: (context, _) => CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverList.list(children: [
@@ -258,6 +258,8 @@ class _DetailPageState extends State<DetailPage> {
     final e = _c.selected;
     final id = _c.isSeries ? e?.id : _c.movie?.id;
     final item = id == null ? null : DownloadStore.instance.byId(id);
+    final entry = _c.listEntry;
+    final listed = entry != null && MyList.instance.contains(entry);
     void start() => _c.isSeries ? (e == null ? null : _c.downloadEpisode(e)) : _c.downloadMovie();
     return Row(children: [
       _action(
@@ -271,11 +273,18 @@ class _DetailPageState extends State<DetailPage> {
         },
         id == null ? null : () => item == null ? start() : _downloadSheet(item)),
       _action(
-        Icon(_inMyList ? Icons.check : Icons.add),
-        _inMyList ? s.inMyList : s.myList,
-        () => setState(() => _inMyList = !_inMyList)),
+        Icon(listed ? Icons.check : Icons.add),
+        listed ? s.inMyList : s.myList,
+        entry == null ? null : () => _toggleMyList(entry)),
       _action(const Icon(Icons.share, size: 20), s.share, _share),
     ]);
+  }
+
+  Future<void> _toggleMyList(MediaItem entry) async {
+    final failure = await MyList.instance.toggle(entry);
+    if (failure == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(S.current.myListNotChanged(failure.limit))));
   }
 
   void _share() {

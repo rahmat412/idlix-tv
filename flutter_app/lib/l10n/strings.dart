@@ -134,6 +134,10 @@ class S {
   String get clearImageCache => _t('Clear Image Cache', 'Hapus Cache Gambar');
   String get cacheCleared => _t('Cache Cleared', 'Cache Berhasil Dihapus');
   String get aboutIdlixHeader => _t('About IDLIX Mobile', 'Tentang IDLIX Mobile');
+  String get myListNotChangedTitle => _t('My List was not changed', 'Daftar Saya tidak berubah');
+  String myListNotChanged(int? limit) => limit == null
+      ? historyNotChanged
+      : _t('My List is full ($limit titles). Remove one to add another.', 'Daftar Saya penuh ($limit judul). Hapus satu untuk menambah lagi.');
   String get inMyList => _t('In My List', 'Di Daftar Saya');
   String get share => _t('Share', 'Bagikan');
   String shareMovieText(Object a1, Object a2) => _t('Watch $a1 on IDLIX: $a2', 'Tonton $a1 di IDLIX: $a2');

@@ -89,6 +89,23 @@ class MediaItem {
     );
   }
 
+  /// An entry of the account's own lists, which name some fields differently.
+  factory MediaItem.fromLibrary(Json j) => MediaItem(
+    id: asString(j['id']),
+    title: asString(j['title']),
+    slug: asString(j['slug']),
+    posterPath: asStringOrNull(j['posterPath']),
+    releaseDate: asStringOrNull(j['year']),
+    voteAverage: asStringOrNull(j['voteAverage']),
+    quality: asStringOrNull(j['quality']),
+    contentType: asString(j['type'], 'movie'),
+  );
+
+  Json toLibrary() => withoutNulls({
+    'id': id, 'title': title, 'slug': slug, 'posterPath': posterPath, 'year': year,
+    'voteAverage': voteAverage, 'quality': quality, 'type': contentType,
+  });
+
   final String id, title, slug, contentType;
   final String? posterPath, backdropPath, releaseDate, voteAverage, quality, country, overview;
   final int viewCount;
