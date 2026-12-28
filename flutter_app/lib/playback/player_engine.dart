@@ -15,6 +15,7 @@ import '../core/store/watch_history_store.dart';
 import '../l10n/strings.dart';
 import '../platform/native_bridge.dart';
 import 'playback_session.dart';
+import 'volume_boost.dart';
 
 /// Plays whatever [session] resolves. Structural changes go through
 /// [notifyListeners]; the clock has its own notifier so that a tick only
@@ -50,6 +51,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   HlsMaster? master;
   late double speed;
   bool muted = false;
+
+  /// The device refused the chosen volume boost.
+  bool boostFailed = false;
 
   /// Set by the UI when it wants the display to match the video.
   bool _fullscreen = false;
@@ -201,7 +205,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       await c.initialize();
       if (generation != _generation) return;
       if (startMs > 0) await c.seekTo(Duration(milliseconds: startMs));
-      if (muted) await c.setVolume(0);
+      await _applyVolume();
       if (generation != _generation) return;
       c.addListener(_onValue);
       if (play) await c.play();
@@ -383,8 +387,26 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setMuted(bool v) async {
     muted = v;
-    await controller?.setVolume(v ? 0 : 1);
+    await _applyVolume();
     notifyListeners();
+  }
+
+  Future<void> setVolumeBoost(int percent) async {
+    _settings.setVolumeBoost(percent);
+    await _applyVolume();
+    notifyListeners();
+  }
+
+  Future<void> _applyVolume() async {
+    final c = controller;
+    if (c == null || !isReady) return;
+    try {
+      await c.setVolume(muted ? 0 : 1);
+      if (!muted) boostFailed = !await VolumeBoost.apply(c, _settings.volumeBoost);
+    } catch (e) {
+      debugPrint('Volume not applied: $e');
+      boostFailed = _settings.volumeBoost != VolumeBoost.normal;
+    }
   }
 
   // Platform ---------------------------------------------------------------

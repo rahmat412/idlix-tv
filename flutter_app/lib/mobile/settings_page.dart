@@ -8,6 +8,7 @@ import '../core/store/player_settings_store.dart';
 import '../core/update/update_manager.dart';
 import '../features/settings_controller.dart';
 import '../l10n/strings.dart';
+import '../playback/volume_boost.dart';
 import '../ui/app_colors.dart';
 import 'account_page.dart';
 import 'appearance_controls.dart';
@@ -260,6 +261,16 @@ class _PlayerCard extends StatelessWidget {
             child: Column(children: [
               for (final v in PlaybackSpeed.presets) _RadioRow(v, PlaybackSpeed.format(v)),
             ])),
+          if (VolumeBoost.supported) ...[
+            heading(s.volumeBoost),
+            RadioGroup<int>(
+              groupValue: p.volumeBoost,
+              onChanged: (v) => p.setVolumeBoost(v!),
+              child: Column(children: [
+                for (final v in PlayerSettingsStore.volumeBoostOptions)
+                  _RadioRow(v, s.volumeBoostLabel(v)),
+              ])),
+          ],
           heading(s.autoHideDelay),
           RadioGroup<int>(
             groupValue: p.autoHideDelayMs,

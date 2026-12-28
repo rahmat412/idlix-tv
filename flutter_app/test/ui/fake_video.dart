@@ -11,6 +11,8 @@ class FakeVideo extends VideoPlayerPlatform {
   Duration length = const Duration(seconds: 40);
   Duration at = Duration.zero;
   bool playing = false;
+  double volume = 1;
+  bool boostRefused = false;
   final log = <String>[];
 
   @override
@@ -20,6 +22,7 @@ class FakeVideo extends VideoPlayerPlatform {
     events = StreamController<VideoEvent>();
     at = Duration.zero;
     playing = false;
+    volume = 1;
     opened++;
     events.add(VideoEvent(
       eventType: VideoEventType.initialized,
@@ -53,7 +56,10 @@ class FakeVideo extends VideoPlayerPlatform {
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
-  Future<void> setVolume(int playerId, double volume) async {}
+  Future<void> setVolume(int playerId, double volume) async {
+    if (boostRefused && volume > 1) throw StateError('no boost');
+    this.volume = volume;
+  }
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async {}
   @override

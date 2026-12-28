@@ -117,7 +117,7 @@ class MainActivity : FlutterActivity() {
         if (bridge?.hasPermission(permission) == false) requestPermissions(arrayOf(permission), 0)
     }
 
-    private companion object {
+    companion object {
         const val ENGINE_ID = "idlix"
     }
 }

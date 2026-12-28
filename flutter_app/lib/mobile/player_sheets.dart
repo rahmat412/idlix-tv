@@ -5,6 +5,7 @@ import '../core/player/player_helpers.dart';
 import '../core/store/player_settings_store.dart';
 import '../l10n/strings.dart';
 import '../playback/player_engine.dart';
+import '../playback/volume_boost.dart';
 import '../ui/app_colors.dart';
 import 'player_view.dart';
 
@@ -111,6 +112,21 @@ Future<void> showPlayerOptions(
                 ],
                 onSelect: engine.setAudioLanguage,
               ),
+            ],
+            if (VolumeBoost.supported) ...[
+              SheetHeader(s.volumeBoost),
+              _Choices<int>(
+                selected: settings.volumeBoost,
+                options: [
+                  for (final v in PlayerSettingsStore.volumeBoostOptions) (v, s.volumeBoostLabel(v)),
+                ],
+                onSelect: engine.setVolumeBoost,
+              ),
+              if (engine.boostFailed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(s.volumeBoostFailed,
+                    style: const TextStyle(fontSize: 13, color: AppColors.textDim))),
             ],
             SheetHeader(s.aspectRatio),
             _Choices<AspectMode>(

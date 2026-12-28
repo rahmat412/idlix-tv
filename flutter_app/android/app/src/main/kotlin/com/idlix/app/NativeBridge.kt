@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -26,6 +27,9 @@ class NativeBridge(private val context: Context, private val channel: MethodChan
     var activity: MainActivity? = null
     private val main = Handler(Looper.getMainLooper())
     private var pendingInstall: String? = null
+    private val boost = VolumeBoost {
+        FlutterEngineCache.getInstance().get(MainActivity.ENGINE_ID)
+    }
 
     init {
         channel.setMethodCallHandler(this)
@@ -48,6 +52,12 @@ class NativeBridge(private val context: Context, private val channel: MethodChan
                 setVolume((call.arguments as Number).toDouble())
                 result.success(null)
             }
+            "setVolumeBoost" -> result.success(
+                boost.set(
+                    call.argument<Number>("playerId")!!.toLong(),
+                    call.argument<Int>("percent")!!,
+                ),
+            )
             "getBrightness" -> result.success(activity?.brightness())
             "setBrightness" -> {
                 activity?.setBrightness((call.arguments as Number?)?.toFloat())

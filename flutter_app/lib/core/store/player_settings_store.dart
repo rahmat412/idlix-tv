@@ -11,12 +11,16 @@ class PlayerSettingsStore extends ChangeNotifier {
   static const qualityAuto = 0;
   static const autoHideOptionsMs = [3000, 5000, 8000];
   static const doubleTapOptionsSec = [5, 10, 15, 30];
+  static const volumeBoostOptions = [100, 150, 200];
 
   double playbackSpeed = PlaybackSpeed.normal;
   int qualityHeight = qualityAuto;
   String? audioLanguage;
   int autoHideDelayMs = 5000;
   int doubleTapIntervalSec = 10;
+
+  /// In percent of the video's own level.
+  int volumeBoost = 100;
   bool backgroundPlayEnabled = true;
   bool pipButtonEnabled = true;
   bool matchRefreshRate = true;
@@ -28,6 +32,7 @@ class PlayerSettingsStore extends ChangeNotifier {
     audioLanguage = p.getString('audio_language').orNull;
     autoHideDelayMs = snap(p.getInt('auto_hide_delay_ms') ?? 5000, autoHideOptionsMs);
     doubleTapIntervalSec = snap(p.getInt('double_tap_interval_sec') ?? 10, doubleTapOptionsSec);
+    volumeBoost = snap(p.getInt('volume_boost') ?? 100, volumeBoostOptions);
     backgroundPlayEnabled = p.getBool('background_play_enabled') ?? true;
     pipButtonEnabled = p.getBool('pip_button_enabled') ?? true;
     matchRefreshRate = p.getBool('match_refresh_rate') ?? true;
@@ -69,6 +74,12 @@ class PlayerSettingsStore extends ChangeNotifier {
   void setDoubleTapIntervalSec(int v) {
     doubleTapIntervalSec = snap(v, doubleTapOptionsSec);
     Prefs.instance.setInt('double_tap_interval_sec', doubleTapIntervalSec);
+    notifyListeners();
+  }
+
+  void setVolumeBoost(int v) {
+    volumeBoost = snap(v, volumeBoostOptions);
+    Prefs.instance.setInt('volume_boost', volumeBoost);
     notifyListeners();
   }
 

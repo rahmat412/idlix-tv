@@ -61,6 +61,11 @@ class NativeBridge {
 
   Future<double?> getVolume() => _invoke<double>('getVolume');
   Future<void> setVolume(double v) => _invoke('setVolume', v);
+
+  /// Android only; false when the device refused.
+  Future<bool> setVolumeBoost(int playerId, int percent) async =>
+      await _invoke<bool>('setVolumeBoost', {'playerId': playerId, 'percent': percent}) ?? false;
+
   Future<double?> getBrightness() => _invoke<double>('getBrightness');
 
   /// Null restores the system brightness.

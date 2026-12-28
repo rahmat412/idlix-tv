@@ -15,6 +15,7 @@ import 'package:idlix/mobile/library_page.dart';
 import 'package:idlix/mobile/media_widgets.dart';
 import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
+import 'package:idlix/playback/volume_boost.dart';
 import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_progress_api.dart';
@@ -135,6 +136,8 @@ void main() {
     ('settings', const SettingsPage()), ('account', const AccountPage()),
   ]) {
     testWidgets('$name scrolls to the end without overflow at large text', (t) async {
+      VolumeBoost.supportedInTest = true;
+      addTearDown(() => VolumeBoost.supportedInTest = null);
       t.view.physicalSize = const Size(360, 740);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);

@@ -12,6 +12,7 @@ import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/playback/playback_session.dart';
+import 'package:idlix/playback/volume_boost.dart';
 import 'package:idlix/tv/tv_player_page.dart';
 import 'package:idlix/tv/tv_subtitle_panel.dart';
 import 'package:idlix/tv/tv_widgets.dart';
@@ -181,6 +182,45 @@ void main() {
     expect(find.byType(TvSubtitlePanel), findsNothing);
     expect(button(), 'Pause', reason: 'focus comes back to the controls');
     expect(t.takeException(), isNull);
+  });
+
+  group('volume boost', () {
+    setUp(() => VolumeBoost.supportedInTest = true);
+    tearDown(() => VolumeBoost.supportedInTest = null);
+
+    Future<void> choose200(WidgetTester t) async {
+      await press(t, LogicalKeyboardKey.arrowRight, 5);
+      expect(button(), '100%');
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+      expect(button(), 'Normal');
+      await press(t, LogicalKeyboardKey.arrowDown, 2);
+      expect(button(), '200%');
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+    }
+
+    testWidgets('is chosen in the player and kept for the next video', (t) async {
+      final session = await open(t);
+      await choose200(t);
+      expect(video.volume, 2);
+      expect(button(), 'Pause', reason: 'the panel closed');
+
+      await session.retry();
+      await settle(t);
+      await settle(t);
+      expect((video.opened, video.volume), (2, 2));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a refusal is explained and the video plays on', (t) async {
+      await open(t);
+      video.boostRefused = true;
+      await choose200(t);
+      expect(find.text(S.current.volumeBoostFailed), findsOneWidget);
+      expect((video.volume, video.playing), (1, true));
+      expect(t.takeException(), isNull);
+    });
   });
 
   testWidgets('seek bar is reachable after the controls were hidden', (t) async {
