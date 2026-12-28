@@ -11,7 +11,7 @@ class PlayerSettingsStore extends ChangeNotifier {
   static const qualityAuto = 0;
   static const autoHideOptionsMs = [3000, 5000, 8000];
   static const doubleTapOptionsSec = [5, 10, 15, 30];
-  static const volumeBoostOptions = [100, 150, 200];
+  static const volumeBoostOptions = [100, 150, 200, 300];
 
   double playbackSpeed = PlaybackSpeed.normal;
   int qualityHeight = qualityAuto;

@@ -21,8 +21,23 @@ if [ $# -eq 0 ]; then
   esac
 fi
 
+# Builds with the extra video player, then takes it out again: the Android apps
+# would grow by it too.
+with_mdk_player() {
+  local saved status=0
+  saved=$(mktemp)
+  # Flutter rewrites these when a plugin is added.
+  tar -cf "$saved" pubspec.yaml pubspec.lock macos/Flutter/GeneratedPluginRegistrant.swift \
+    linux/flutter/generated_plugin* windows/flutter/generated_plugin*
+  tools/mdk_player.sh && "$@" || status=$?
+  tar -xf "$saved"
+  rm "$saved"
+  flutter pub get >/dev/null
+  return "$status"
+}
+
 macos() {
-  flutter build macos --release
+  with_mdk_player flutter build macos --release
   local app=build/macos/Build/Products/Release/IDLIX.app stage
   codesign --verify --deep --strict "$app"
   stage=$(mktemp -d)
@@ -34,7 +49,7 @@ macos() {
 }
 
 ios() {
-  flutter build ios --release --no-codesign
+  with_mdk_player flutter build ios --release --no-codesign
   local stage
   stage=$(mktemp -d)
   mkdir "$stage/Payload"
@@ -60,7 +75,7 @@ tizen() {
 }
 
 windows() {
-  tools/desktop_video.sh
+  tools/mdk_player.sh
   flutter build windows --release
   local app=build/windows/x64/runner/Release dll
   # Not every PC has the C++ runtime.
@@ -72,7 +87,7 @@ windows() {
 }
 
 linux() {
-  tools/desktop_video.sh
+  tools/mdk_player.sh
   flutter build linux --release
   tar -C build/linux/x64/release --transform 's/^bundle/idlix/' \
     -czf "$out/com.idlix.linux.tar.gz" bundle

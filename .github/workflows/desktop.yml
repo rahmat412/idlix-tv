@@ -56,7 +56,7 @@ jobs:
       - name: Try the player and the security check
         timeout-minutes: 8
         run: |
-          tools/desktop_video.sh
+          tools/mdk_player.sh
           run=
           if [ "$RUNNER_OS" = Linux ]; then
             run='xvfb-run -a dbus-run-session'

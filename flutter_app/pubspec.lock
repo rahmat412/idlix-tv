@@ -185,6 +185,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
+  filter_player:
+    dependency: "direct main"
+    description:
+      path: "packages/filter_player"
+      relative: true
+    source: path
+    version: "1.0.0"
   fixnum:
     dependency: transitive
     description:

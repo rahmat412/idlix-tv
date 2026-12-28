@@ -193,6 +193,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _attach(int generation, HlsSession hls, int startMs, bool play) async {
+    VolumeBoost.choosePlayer(_settings.volumeBoost);
     final c = VideoPlayerController.networkUrl(
       hls.playbackUri(maxHeight: _settings.qualityHeight, audioLanguage: _settings.audioLanguage),
       formatHint: VideoFormat.hls,
@@ -392,7 +393,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setVolumeBoost(int percent) async {
+    final before = _settings.volumeBoost;
     _settings.setVolumeBoost(percent);
+    if (VolumeBoost.changesPlayer(before, _settings.volumeBoost)) return _reload();
     await _applyVolume();
     notifyListeners();
   }
@@ -402,7 +405,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (c == null || !isReady) return;
     try {
       await c.setVolume(muted ? 0 : 1);
-      if (!muted) boostFailed = !await VolumeBoost.apply(c, _settings.volumeBoost);
+      boostFailed = !await VolumeBoost.apply(c, _settings.volumeBoost);
     } catch (e) {
       debugPrint('Volume not applied: $e');
       boostFailed = _settings.volumeBoost != VolumeBoost.normal;

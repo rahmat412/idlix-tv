@@ -75,8 +75,13 @@ void main() {
     expect(engine.qualities, isNotEmpty);
 
     if (VolumeBoost.supported) {
+      final before = engine.position.value;
       await engine.setVolumeBoost(200);
       expect(engine.boostFailed, isFalse);
+      await until(t, () => engine.position.value > before + 2000 || session.error != null,
+        'going on with the sound boosted');
+      healthy();
+      expect(engine.position.value, lessThan(before + 20000));
     }
 
     await engine.seekTo(300000);

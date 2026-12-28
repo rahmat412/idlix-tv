@@ -41,7 +41,7 @@ void main() {
       (s.playbackSpeed, s.qualityHeight, s.audioLanguage, s.autoHideDelayMs, s.doubleTapIntervalSec),
       (5.0, 720, 'en', 8000, 15),
     );
-    expect((s.backgroundPlayEnabled, s.volumeBoost), (false, 200));
+    expect((s.backgroundPlayEnabled, s.volumeBoost), (false, 300));
     s
       ..setQualityHeight(-1080)
       ..setAudioLanguage('  ')
