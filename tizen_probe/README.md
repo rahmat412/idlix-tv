@@ -29,6 +29,8 @@ The phone app can pass the check, so it can do that part and send the TV the vid
 
     {"code": "<code on the TV>", "url": "https://...m3u8", "title": "..."}
 
+The film plays to the end. OK pauses, left and right skip 10 seconds, Back stops.
+
 The port is open only while waiting, takes public `https` addresses only, and closes after five
 wrong codes. In the phone app, start a title and tap **Send to TV** at the top of the player.
 

@@ -25,7 +25,7 @@ function shim() {
     },
     systeminfo: { getCapability: function () { return '(computer)'; } }
   };
-  var timer, listener, address;
+  var timer, listener, address, ms, state;
   function get(u, binary) {
     return fetch(u).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -53,8 +53,19 @@ function shim() {
           }, Promise.resolve());
         }).then(ok, function (e) { bad({ name: e.message }); });
       },
-      play: function () { var ms = 0; timer = setInterval(function () { listener.oncurrentplaytime(ms += 500); }, 100); },
-      stop: function () { clearInterval(timer); }
+      play: function () {
+        if (state !== 'PAUSED') ms = 0;
+        state = 'PLAYING';
+        clearInterval(timer);
+        timer = setInterval(function () {
+          listener.oncurrentplaytime(ms += 500);
+          if (ms >= 600000) { clearInterval(timer); listener.onstreamcompleted(); }
+        }, 100);
+      },
+      pause: function () { state = 'PAUSED'; clearInterval(timer); },
+      seekTo: function (to) { console.log('seekTo', to); ms = to; },
+      getState: function () { return state; }, getDuration: function () { return 600000; },
+      stop: function () { state = 'IDLE'; clearInterval(timer); }
     }
   };
 }

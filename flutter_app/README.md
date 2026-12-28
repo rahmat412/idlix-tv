@@ -7,6 +7,7 @@ The IDLIX app for every platform, built from one codebase:
 | `mobile`          | `com.idlix.mobile` | touch                       |
 | `tv`              | `com.idlix.tv`     | remote control / TV         |
 | macOS             | `com.idlix.macos`  | touch, mouse and keyboard   |
+| Windows, Linux    | `com.idlix.linux`  | touch, mouse and keyboard   |
 | iOS               | `com.idlix.idlix`  | touch                       |
 
 Android debug builds add `.debug` to the ID.
@@ -23,11 +24,18 @@ flutter run --flavor tv
 
 flutter run -d macos
 
-tools/release.sh            # every release file, into dist/
+tools/release.sh            # every file this computer can build, into dist/
 tools/release.sh macos tv   # only some of them
+
+flutter test integration_test -d macos   # the real player and security check
 ```
 
-iOS and macOS have no flavors; they run the mobile interface, or the TV one with
+Windows and Linux are built and tried by `.github/workflows/desktop.yml`; the files are
+under "Artifacts" of each run. To build them yourself, run `tools/desktop_video.sh` first. It
+adds their video player (`fvp`) to `pubspec.yaml`, which is not committed because it would add
+about 10 MB to every other app.
+
+Only Android has flavors; the others run the mobile interface, or the TV one with
 `--dart-define=APP_FORM=tv` (handy for trying it without a TV).
 
 ## Build settings
@@ -56,9 +64,13 @@ lib/
   ui/         widgets shared by both interfaces
   mobile/     touch screens
   tv/         remote-control screens
-  platform/   bridge to native Android code (PiP, media session, installer, ...)
+  platform/   bridge to native Android code (PiP, media session, installer, ...) and
+              what the Windows web view needs
 ```
 
 Playback goes through a small proxy on the device (`core/hls/hls_proxy.dart`). It
 carries the stream's token on to every playlist and segment, applies the DNS
 setting, picks the quality, and serves downloaded files.
+
+A video address stops working after an hour. `PlayerEngine` gets a new one after 50 minutes
+and the proxy swaps it in, so the video goes on.

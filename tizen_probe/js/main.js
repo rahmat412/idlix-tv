@@ -18,8 +18,10 @@
   ];
   var BACK = 10009;
 
+  var KEYS = { 13: 'toggle', 10252: 'toggle', 415: 'play', 19: 'pause', 37: 'back', 412: 'back', 39: 'forward', 417: 'forward' };
+
   function $(id) { return document.getElementById(id); }
-  var rows = {}, running = false, leave = null;
+  var rows = {}, running = false, leave = null, control = null;
 
   TESTS.forEach(function (t) {
     var row = document.createElement('div');
@@ -116,14 +118,19 @@
 
   // Player ------------------------------------------------------------------
 
-  /** Plays for `seconds`; cb(null, details) once the picture clock has really moved that far. */
+  /**
+   * Plays for `seconds`; cb(null, details) once the picture clock has really moved that far.
+   * Without `seconds` it plays to the end or until Back, and the remote can pause and skip.
+   */
   function play(address, seconds, caption, cb) {
     var player, done = false, position = 0, first = -1, began = Date.now(), startup = 0, buffering = false, timer;
+    var length = 0, hideCaption, asked = 0;
     function finish(err) {
       if (done) return;
       done = true;
       clearInterval(timer);
-      leave = null;
+      clearTimeout(hideCaption);
+      leave = control = null;
       var size = attempt(function () {
         var v = player.getCurrentStreamInfo().filter(function (s) { return s.type === 'VIDEO'; })[0];
         var x = JSON.parse(v.extra_info);
@@ -133,12 +140,42 @@
       try { player.close(); } catch (e) {}
       document.body.className = '';
       if (!err) return cb(null, 'started in ' + (startup / 1000).toFixed(1) + ' s' + (size ? ', ' + size : ''));
-      if (address.indexOf(SERVICE) !== 0) return cb(err);
+      if (address.indexOf(SERVICE) !== 0) return cb(err, startup);
       call('/stats', 3000, function (e, r) {
         var s = r && r.stats;
         cb(err + (s ? ' (relay: ' + s.master + ' master, ' + s.playlist + ' playlists, ' + s.segments + ' segments' +
-          (s.lastError ? ', ' + s.lastError : '') + ')' : ''));
+          (s.lastError ? ', ' + s.lastError : '') + ')' : ''), startup);
       });
+    }
+    function clock(ms) {
+      var s = Math.floor(ms / 1000), m = Math.floor(s / 60) % 60, h = Math.floor(s / 3600);
+      s %= 60;
+      return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+    /** Shows where the film is, and hides that again while it plays. */
+    function showPlace(state) {
+      $('caption').textContent = caption + ' · ' + state + clock(position) + (length ? ' / ' + clock(length) : '');
+      document.body.className = 'playing';
+      clearTimeout(hideCaption);
+      if (state !== 'Paused · ') hideCaption = setTimeout(function () { document.body.className = 'playing quiet'; }, 4000);
+    }
+    function remote(key) {
+      if (!startup) return;
+      var paused = attempt(function () { return player.getState(); }) === 'PAUSED';
+      if (key === 'toggle') key = paused ? 'play' : 'pause';
+      try {
+        if (key === 'pause') { player.pause(); paused = true; }
+        if (key === 'play') { player.play(); paused = false; }
+        if (key === 'back' || key === 'forward') {
+          var to = Math.max(0, position + (key === 'back' ? -10000 : 10000));
+          if (length && to > length - 5000) return;
+          position = to;
+          // Several presses in a row become one skip.
+          clearTimeout(asked);
+          asked = setTimeout(function () { asked = 0; if (!done) attempt(function () { player.seekTo(to); }); }, 400);
+        }
+      } catch (e) { return; }
+      showPlace(paused ? 'Paused · ' : '');
     }
     try {
       player = webapis.avplay;
@@ -150,11 +187,19 @@
           ms = Number(ms);
           if (first < 0) { first = ms; return; }
           if (!startup && ms > first) startup = Date.now() - began;
-          position = ms;
+          if (!asked) position = ms;
+          if (!seconds) {
+            if (startup && !control) {
+              length = attempt(function () { return player.getDuration(); }) || 0;
+              control = remote;
+              showPlace('');
+            }
+            return;
+          }
           $('caption').textContent = caption + ' · ' + Math.floor((ms - first) / 1000) + ' of ' + seconds + ' s';
           if (ms - first >= seconds * 1000) finish(null);
         },
-        onstreamcompleted: function () { finish('the video ended early'); },
+        onstreamcompleted: function () { finish(seconds ? 'the video ended early' : null); },
         onerror: function (type) { finish('player error ' + type); }
       });
       player.setDisplayRect(0, 0, 1920, 1080);
@@ -166,8 +211,9 @@
         try { player.play(); } catch (e) { finish('play failed: ' + e.name); }
       }, function (e) { finish('prepare failed: ' + (e && (e.name || e.message) || e)); });
     } catch (e) { return finish('open failed: ' + (e.name || '') + ' ' + (e.message || '')); }
-    leave = function () { finish('stopped with Back'); };
+    leave = function () { finish(!seconds && startup ? null : 'stopped with Back'); };
     timer = setInterval(function () {
+      if (!seconds && startup) return;
       if (Date.now() - began > 60000 + seconds * 1000) {
         finish(position > first && first >= 0 ? 'only played ' + ((position - first) / 1000).toFixed(1) + ' s' + (buffering ? ', still buffering' : '')
           : 'no picture after ' + (60 + seconds) + ' s');
@@ -179,6 +225,8 @@
   function playBothWays(r, seconds, caption, cb) {
     play(r.playUrl, seconds, caption, function (err, how) {
       if (!err) return cb(null, how);
+      // A film that broke off must not start again from the beginning.
+      if (!seconds && how) return cb('stopped after it had started: ' + err);
       if (err === 'stopped with Back' || err.indexOf('stopped with Back') === 0) return cb(err);
       play(r.directUrl, seconds, caption + ' (direct)', function (err2, how2) {
         cb('through the service: ' + err + '. Direct: ' + (err2 ? err2 : 'plays, ' + how2));
@@ -400,7 +448,7 @@
             if (err2) return end('fail', err2);
             if (!p.received) return;
             close();
-            playBothWays(p.received, 15, p.received.title, function (err3, how) {
+            playBothWays(p.received, 0, p.received.title, function (err3, how) {
               end(err3 ? 'fail' : 'pass', p.received.title + ': ' + (err3 || how));
             });
           });
@@ -410,6 +458,10 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (control && KEYS[e.keyCode]) {
+      e.preventDefault();
+      return control(KEYS[e.keyCode]);
+    }
     if (e.keyCode === 37 && document.activeElement === $('phone')) $('go').focus();
     if (e.keyCode === 39 && document.activeElement === $('go')) $('phone').focus();
     if (e.keyCode === BACK) {
@@ -424,6 +476,9 @@
     if (document.hidden && leave) leave();
   });
 
+  ['MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaRewind', 'MediaFastForward'].forEach(function (k) {
+    attempt(function () { tizen.tvinputdevice.registerKey(k); });
+  });
   showDevice();
   $('go').focus();
 })();
