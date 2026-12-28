@@ -39,6 +39,8 @@ ios() {
   stage=$(mktemp -d)
   mkdir "$stage/Payload"
   cp -R build/ios/iphoneos/Runner.app "$stage/Payload/"
+  # An unsigned build keeps its debug information, which names this computer's folders.
+  xcrun strip -Sx "$stage/Payload/Runner.app/Runner"
   rm -f "$out/com.idlix.ios.ipa"
   (cd "$stage" && zip -qry "$out/com.idlix.ios.ipa" Payload)
   rm -r "$stage"
