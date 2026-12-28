@@ -164,6 +164,38 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('detail: resumes, opens the trailer and reaches similar titles', (t) async {
+    catchLinks(t, works: 0);
+    watch(1, 3, 100);
+    watch(2, 1, 25);
+    const args = DetailArgs(contentType: 'series', slug: 'show');
+    final c = DetailController(args, repository: SeriesRepository());
+    await _pumpTv(t, TvDetailPage(args, controller: c));
+    await t.pumpAndSettle();
+    final s = S.current;
+    expect(_focused<TvButton>()?.label, '${s.resume} S2E1 • ${s.remainingMinutes(30)}');
+    expect(find.text('${s.createdBy}: Ana, Ben'), findsOneWidget);
+    await _press(t, _right, 2);
+    expect(_focused<TvButton>()?.label, s.trailer);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text(s.trailerNotOpened), findsOneWidget);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, s.trailer);
+    await _press(t, _down, 3);
+    await t.pumpAndSettle();
+    expect(_focused<TvPosterCard>()?.item.title, startsWith('Like'));
+    expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).bottom, lessThanOrEqualTo(540));
+
+    watch(2, 1, 100);
+    await c.followHistory();
+    await _press(t, _up, 4);
+    await t.pumpAndSettle();
+    expect(find.text('${s.play} S2E2'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('detail: My List is next to Play and explains a full list', (t) async {
     final api = FakeMyListApi();
     useMyList(api);

@@ -25,7 +25,14 @@ class S {
   String get play => _t('Play', 'Putar');
   String get pauseLabel => _t('Pause', 'Jeda');
   String get playNow => _t('Play Now', 'Putar Sekarang');
-  String playEpisode(int a1) => _t('Play Episode $a1', 'Putar Episode $a1');
+  String get resume => _t('Resume', 'Lanjutkan');
+  String get trailer => _t('Trailer', 'Trailer');
+  String get trailerNotOpened =>
+      _t('The trailer could not be opened.', 'Trailer tidak bisa dibuka.');
+  String get director => _t('Director', 'Sutradara');
+  String get createdBy => _t('Created by', 'Dibuat oleh');
+  String get moreLikeThis => _t('More Like This', 'Lainnya Seperti Ini');
+  String get watched => _t('Watched', 'Sudah ditonton');
   String get moreInfo => _t('More Info', 'Info Lengkap');
   String get trendingNow => _t('Trending Now', 'Sedang Tren Sekarang');
   String get topTen => _t('Top 10 This Week', '10 Teratas Minggu Ini');
@@ -60,7 +67,7 @@ class S {
   String get cast => _t('Main Cast', 'Pemeran Utama');
   String get selectSeasonEpisode => _t('Select Season & Episode', 'Pilih Musim & Episode');
   String get episodes => _t('Episodes', 'Episode');
-  String get seasons => _t('Seasons', 'Musim');
+  String seasonCount(int a1) => _t(a1 == 1 ? '1 Season' : '$a1 Seasons', '$a1 Musim');
   String season(int a1) => _t('Season $a1', 'Musim $a1');
   String episodeBadge(int a1) => _t('Ep $a1', 'Eps $a1');
   String get subtitles => _t('Subtitles', 'Subtitle');

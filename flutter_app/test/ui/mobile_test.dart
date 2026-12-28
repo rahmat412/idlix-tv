@@ -24,6 +24,7 @@ import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
 import 'package:idlix/ui/ranked.dart';
 import 'package:idlix/ui/tile_art.dart';
+import 'package:idlix/ui/watched_mark.dart';
 import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_my_list_api.dart';
@@ -243,6 +244,40 @@ void main() {
     expect(find.text('Saved 1'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsOneWidget);
   });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('title page: details, progress and similar titles (text x$scale)', (t) async {
+      final opened = catchLinks(t);
+      watch(1, 1, 100);
+      watch(1, 2, 50);
+      const args = DetailArgs(contentType: 'series', slug: 'show');
+      await _pump(t, DetailPage(args, controller:
+        DetailController(args, repository: SeriesRepository())), textScale: scale);
+      await t.pump();
+      final s = S.current;
+      expect(find.text('Trust no one.'), findsOneWidget);
+      expect(find.text('${s.resume} S1E2 • ${s.remainingMinutes(20)}'), findsOneWidget);
+      await t.tap(find.text(s.trailer));
+      await t.pump();
+      expect(opened, ['https://www.youtube.com/watch?v=abc']);
+      expect(find.text(s.trailerNotOpened), findsNothing);
+      await t.tap(find.text(s.trailer));
+      await t.pumpAndSettle();
+      expect(find.text(s.trailerNotOpened), findsOneWidget);
+
+      final page = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.textContaining('Ana, Ben'), 100, scrollable: page);
+      await t.scrollUntilVisible(find.textContaining('2. Part 2'), 100, scrollable: page);
+      expect(find.bySemanticsLabel(RegExp('Part 1.*${s.watched}|${s.watched}.*Part 1', dotAll: true)),
+        findsOneWidget);
+      expect(t.widget<LinearProgressIndicator>(
+        find.descendant(of: find.byType(WatchedMark), matching: find.byType(LinearProgressIndicator)),
+      ).value, 0.5);
+      await t.scrollUntilVisible(find.text('Like 1'), 100, scrollable: page);
+      expect(find.text(s.moreLikeThis), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('My List button saves to the account and says when it cannot', (t) async {
     final api = FakeMyListApi();

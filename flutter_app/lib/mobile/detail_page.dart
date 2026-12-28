@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/models/catalog.dart';
 import '../core/repository/my_list.dart';
+import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_store.dart';
@@ -11,6 +14,8 @@ import '../l10n/strings.dart';
 import '../playback/player_engine.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/trailer.dart';
+import '../ui/watched_mark.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'media_widgets.dart';
@@ -163,12 +168,16 @@ class _DetailPageState extends State<DetailPage> {
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([DownloadStore.instance, MyList.instance]),
+      listenable: Listenable.merge(
+        [DownloadStore.instance, MyList.instance, WatchHistoryStore.instance]),
       builder: (context, _) => CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverList.list(children: [
             Text(_c.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            if (_c.tagline case final tagline?)
+              Text(tagline, style: const TextStyle(
+                fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textMuted)),
             const SizedBox(height: 8),
             _meta(),
             const SizedBox(height: 14),
@@ -180,6 +189,9 @@ class _DetailPageState extends State<DetailPage> {
         ),
         if (_c.isSeries) ..._episodes(),
         ..._cast(),
+        if (_c.related.isNotEmpty)
+          SliverToBoxAdapter(
+            child: PosterRow(S.current.moreLikeThis, _c.related, onLeave: _engine.pause)),
         SliverToBoxAdapter(
           child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
       ]),
@@ -205,7 +217,7 @@ class _DetailPageState extends State<DetailPage> {
           Text(vote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
         ])),
       if ((m?.runtime ?? 0) > 0) Text('${m!.runtime} min', style: style),
-      if (d != null) Text('${d.numberOfSeasons} ${S.current.seasons}', style: style),
+      if (d != null) Text(S.current.seasonCount(d.numberOfSeasons), style: style),
       chip(Text(m?.quality.orNull?.toUpperCase() ?? 'HD',
         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
     ]);
@@ -215,15 +227,14 @@ class _DetailPageState extends State<DetailPage> {
     final s = S.current;
     final session = _c.session;
     final e = _c.selected;
-    final label = _c.isSeries && e != null ? 'S${_c.season}E${e.episodeNumber}' : null;
     final playing = session.stream != null;
     final text = session.loading
         ? s.connectingToMedia
         : playing
-        ? s.nowPlaying(label ?? _c.title)
-        : label != null
-        ? '${s.play} $label: ${e!.name}'
-        : s.playNow;
+        ? s.nowPlaying(_c.selectedLabel ?? _c.title)
+        : e != null && _c.resumable == null
+        ? '${_c.playLabel}: ${e.name}'
+        : _c.playLabel;
     return SizedBox(
       width: double.infinity,
       height: 48,
@@ -261,7 +272,7 @@ class _DetailPageState extends State<DetailPage> {
     final item = id == null ? null : DownloadStore.instance.byId(id);
     final entry = _c.listEntry;
     final listed = entry != null && MyList.instance.contains(entry);
-    void start() => _c.isSeries ? (e == null ? null : _c.downloadEpisode(e)) : _c.downloadMovie();
+    void start() => _c.isSeries ? (e == null ? null : _c.downloadEpisode(e, _c.selectedSeason)) : _c.downloadMovie();
     return Row(children: [
       _action(
         DownloadStateIcon(item),
@@ -277,8 +288,17 @@ class _DetailPageState extends State<DetailPage> {
         Icon(listed ? Icons.check : Icons.add),
         listed ? s.inMyList : s.myList,
         entry == null ? null : () => toggleMyList(context, entry)),
+      if (_c.trailerUrl case final url?)
+        _action(const Icon(Icons.smart_display_outlined), s.trailer, () => _openTrailer(url)),
       _action(const Icon(Icons.share, size: 20), s.share, _share),
     ]);
+  }
+
+  Future<void> _openTrailer(String url) async {
+    unawaited(_engine.pause());
+    if (await openTrailer(url) || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(S.current.trailerNotOpened)));
   }
 
   void _share() {
@@ -343,6 +363,14 @@ class _DetailPageState extends State<DetailPage> {
       if (overview != null) ...[
         const SizedBox(height: 12),
         _overview(overview),
+      ],
+      if (_c.credit case (final role, final name)) ...[
+        const SizedBox(height: 10),
+        Text.rich(
+          TextSpan(text: '$role: ', children: [
+            TextSpan(text: name, style: const TextStyle(color: AppColors.text)),
+          ]),
+          style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
       ],
     ];
   }
@@ -423,6 +451,7 @@ class _DetailPageState extends State<DetailPage> {
                 child: Stack(fit: StackFit.expand, children: [
                   NetImage(e.stillUrl.orNull ?? _c.series!.backdropUrl),
                   const Center(child: Icon(Icons.play_circle_outline, color: Colors.white70)),
+                  WatchedMark(WatchHistoryStore.instance.progressOf(e.id)),
                 ]),
               ),
             ),

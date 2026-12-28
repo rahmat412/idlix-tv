@@ -7,6 +7,7 @@ import 'package:idlix/core/store/player_appearance_store.dart';
 import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/store/prefs.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +40,57 @@ class FilmRepository implements IdlixRepository {
       MovieDetail(id: 'f', title: 'Film', slug: slug);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Collects the links that are opened instead; only the first [works] succeed.
+List<String> catchLinks(WidgetTester t, {int works = 1}) {
+  const channel = MethodChannel('plugins.flutter.io/url_launcher');
+  final opened = <String>[];
+  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+    opened.add((call.arguments as Map)['url'] as String);
+    return opened.length <= works;
+  });
+  addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+  return opened;
+}
+
+/// Knows one series, with [perSeason] episodes in each of two seasons.
+class SeriesRepository implements IdlixRepository {
+  static const perSeason = 3;
+
+  static List<Episode> _episodes(int season) => [
+    for (var i = 1; i <= perSeason; i++)
+      Episode(id: 's${season}e$i', episodeNumber: i, name: 'Part $i', runtime: 40),
+  ];
+
+  @override
+  Future<SeriesDetail?> seriesDetail(String slug) async => SeriesDetail(
+    id: 'x', title: 'Show', slug: slug, tagline: 'Trust no one.', creators: const ['Ana', 'Ben'],
+    trailerUrl: 'https://www.youtube.com/watch?v=abc', numberOfSeasons: 2,
+    overview: 'A long story. ' * 30,
+    seasons: const [Season(seasonNumber: 2), Season()],
+    defaultSeason: Season(episodes: _episodes(1)));
+
+  @override
+  Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) async =>
+      EpisodeResponse(season: Season(seasonNumber: season, episodes: _episodes(season)));
+
+  @override
+  Future<List<MediaItem>> related(String slug, {required bool series}) async =>
+      titles('Like', 12, type: 'tv_series');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Puts an episode of [SeriesRepository] in the history, [percent] watched.
+void watch(int season, int episode, int percent) {
+  final id = 's${season}e$episode';
+  WatchHistoryStore.instance
+    ..recordStart(
+      contentId: id, contentType: 'episode', title: 'Show', slug: 'show',
+      seasonNumber: season, episodeNumber: episode)
+    ..updateProgress(id, 2400000 * percent ~/ 100, 2400000);
 }
 
 List<MediaItem> titles(String prefix, int n, {String type = 'movie'}) => [

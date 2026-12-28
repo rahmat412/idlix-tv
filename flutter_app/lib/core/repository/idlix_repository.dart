@@ -120,6 +120,11 @@ class IdlixRepository {
   Future<SeriesDetail?> seriesDetail(String slug) =>
       _orNull(() async => SeriesDetail.fromJson(await _getJson('/api/series/$slug')));
 
+  /// Films and series like this one.
+  Future<List<MediaItem>> related(String slug, {required bool series}) async => asList(
+    (await _getJson('/api/${series ? 'series' : 'movies'}/$slug/related'))['data'],
+    MediaItem.fromJson);
+
   Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) => _orNull(
     () async => EpisodeResponse.fromJson(
       await _getJson('/api/series/$slug/season/$season/episode/$episode'),
