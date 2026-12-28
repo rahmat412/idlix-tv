@@ -66,19 +66,6 @@ jobs:
           # The default reporter on GitHub ticks tests even when the app crashed under them.
           $run flutter test integration_test -d ${{ matrix.target }} -r expanded
 
-      - name: Compare decoder settings
-        if: failure() && matrix.target == 'linux'
-        run: |
-          find .dart_tool -name 'dart_plugin_registrant.dart' | head -1 | xargs grep -nA14 'isLinux'
-          sed -e "s#^import 'package:video_player/video_player.dart';#&\nimport 'package:fvp/fvp.dart' as fvp;#" \
-              -e "s#^  setUpAll(() async {#&\n    fvp.registerWith(options: {'video.decoders': const String.fromEnvironment('DECODERS').split(' ')});#" \
-              integration_test/app_test.dart > integration_test/decoder_test.dart
-          for d in FFmpeg 'FFmpeg dav1d' FFmpeg; do
-            echo "== $d"
-            timeout 75 xvfb-run -a dbus-run-session flutter test integration_test/decoder_test.dart -d linux \
-              -r expanded --dart-define="DECODERS=$d" || true
-          done
-
       - name: Show where the Linux app stopped
         if: failure() && matrix.target == 'linux'
         run: |
