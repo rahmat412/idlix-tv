@@ -49,6 +49,10 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+      - name: Note how the site answers this server
+        # A refusal here means the opened app will show an empty list; it is not a fault in the app.
+        run: curl -s -o /dev/null -w 'HTTP %{http_code}\n' https://z4.idlixku.com/ || true
+
       - name: Try the player and the security check
         run: |
           tools/desktop_video.sh
@@ -66,7 +70,8 @@ jobs:
         run: |
           sudo apt-get install -yqq gdb >/dev/null
           for core in /tmp/core.*; do
-            gdb -batch -ex bt -ex 'info threads' build/linux/x64/debug/bundle/idlix "$core" 2>&1 | tail -90
+            gdb -batch -ex bt -ex 'x/80a $sp' -ex 'info sharedlibrary' \
+              build/linux/x64/debug/bundle/idlix "$core" 2>&1 | grep -v '^\[New LWP'
           done
 
       - name: Build the release file

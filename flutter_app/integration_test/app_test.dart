@@ -3,6 +3,7 @@ import 'package:idlix/core/config.dart';
 import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/net/api_client.dart';
 import 'package:idlix/core/store/prefs.dart';
+import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/platform/desktop_web_view.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/playback/player_engine.dart';
@@ -19,11 +20,13 @@ void main() {
 
   setUpAll(() async {
     await Prefs.init();
+    WatchHistoryStore.instance.load();
     await ApiClient.instance.init(userAgent: 'IDLIX test');
     await prepareWindowsWebView(AppConfig.backendUri.host, ApiClient.instance.dns.lookup);
   });
 
   const target = PlaybackTarget(contentId: 'test', contentType: 'movie', title: 'Test');
+  tearDownAll(() => WatchHistoryStore.instance.remove(target.contentId));
 
   Future<void> until(WidgetTester t, bool Function() done, String what, [int seconds = 60]) async {
     final watch = Stopwatch()..start();
