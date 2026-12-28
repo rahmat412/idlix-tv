@@ -11,6 +11,8 @@ import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_manager.dart';
 import '../downloads/download_store.dart';
+import '../features/comments_feed.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../playback/playback_session.dart';
 
@@ -64,12 +66,112 @@ class DetailController extends ChangeNotifier {
   int season = 1;
   List<Episode> episodes = const [];
   Episode? selected;
+
+  /// The season of [selected]; [season] is the one being looked at.
+  int selectedSeason = 1;
+  List<MediaItem> related = const [];
+  TitleCounts counts = const TitleCounts();
+
+  /// Its place among today's most watched, when it is one of them.
+  int? rank;
+  bool newestFirst = false;
+  late final comments = CommentsFeed(_repo);
   int _episodesRequest = 0;
   bool _disposed = false;
 
   bool get isSeries => series != null;
   String get slug => series?.slug ?? movie?.slug ?? args.slug;
   String get title => series?.title ?? movie?.title ?? '';
+
+  String? get tagline => (series?.tagline ?? movie?.tagline).orNull;
+  String? get trailerUrl => series?.trailerUrl ?? movie?.trailerUrl;
+
+  List<Genre> get genres => movie?.genres ?? series?.genres ?? const [];
+  List<CastMember> get cast => movie?.cast ?? series?.cast ?? const [];
+
+  /// Who made it, with the role in front.
+  (String, List<Person>)? get credit {
+    final s = S.current;
+    if (movie?.director case final person?) return (s.director, [person]);
+    final creators = series?.creators ?? const [];
+    return creators.isEmpty ? null : (s.createdBy, creators);
+  }
+
+  /// Everything of a genre, or null when the title does not say which it is.
+  Listing? ofGenre(Genre genre) => genre.slug.isBlank
+      ? null
+      : Listing(genre.name, (page) => _repo.browse(page: page, genre: genre.slug));
+
+  /// Everything of a person, or null when the title does not say who it is.
+  Listing? ofPerson(Person person, {bool maker = false}) => switch (person.id) {
+    null => null,
+    final id => Listing(person.name, (_) => _repo.person(id, madeFirst: maker)),
+  };
+
+  String get logoUrl => series?.logoUrl ?? movie?.logoUrl ?? '';
+  String? get country => (series?.country ?? movie?.country).orNull;
+  String? get language => (series?.language ?? movie?.language).orNull;
+
+  String? get quality => movie?.quality.orNull?.toUpperCase();
+  String? get rating => switch (formatRating(series?.voteAverage ?? movie?.voteAverage)) {
+    'N/A' || '0.0' => null,
+    final rating => rating,
+  };
+
+  /// Year, length and origin, as far as they are known.
+  List<String> get facts {
+    final s = S.current, minutes = movie?.runtime ?? 0;
+    final year = (series?.firstAirDate ?? movie?.releaseDate)?.split('-').first;
+    return [
+      ?year.orNull,
+      if (minutes > 0) s.minutes(minutes),
+      if (series case final d?) s.seasonCount(d.numberOfSeasons),
+      if (country case final code?) s.country(code),
+      ?language?.toUpperCase(),
+    ];
+  }
+
+  /// Whether more episodes of a series are to come.
+  String? get status => switch (series?.status) {
+    'Returning Series' || 'In Production' => S.current.ongoing,
+    'Ended' => S.current.ended,
+    'Canceled' => S.current.canceled,
+    _ => null,
+  };
+
+  /// [episodes] in the order the viewer wants to see them.
+  List<Episode> get listedEpisodes => newestFirst ? episodes.reversed.toList() : episodes;
+
+  void toggleOrder() {
+    newestFirst = !newestFirst;
+    notifyListeners();
+  }
+
+  /// The whole title first, then the episode that is chosen.
+  List<CommentTarget> get commentTargets {
+    final m = movie, d = series, e = selected;
+    return [
+      if (m != null) (type: 'movie', id: m.id, label: m.title),
+      if (d != null) (type: 'tv_series', id: d.id, label: S.current.wholeSeries),
+      if (d != null && e != null) (type: 'episode', id: e.id, label: selectedLabel!),
+    ];
+  }
+
+  /// "S1E9", or null for a film.
+  String? get selectedLabel =>
+      selected == null ? null : 'S${selectedSeason}E${selected!.episodeNumber}';
+
+  /// Where [playCurrent] continues, or null when it starts from the beginning.
+  WatchHistoryItem? get resumable {
+    final item = WatchHistoryStore.instance.find(selected?.id ?? movie?.id ?? '');
+    return item != null && item.isUnfinished ? item : null;
+  }
+
+  String get playLabel {
+    final s = S.current, label = selectedLabel, left = resumable?.minutesLeft;
+    if (left == null) return label == null ? s.playNow : '${s.play} $label';
+    return '${[s.resume, ?label].join(' ')} • ${s.remainingMinutes(left)}';
+  }
 
   /// The title as it is kept in My List.
   MediaItem? get listEntry {
@@ -87,13 +189,16 @@ class DetailController extends ChangeNotifier {
 
   @override
   void notifyListeners() {
-    if (!_disposed) super.notifyListeners();
+    if (_disposed) return;
+    if (!loading) comments.follow(commentTargets);
+    super.notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
     session.removeListener(_followSession);
+    comments.dispose();
     super.dispose();
   }
 
@@ -137,6 +242,35 @@ class DetailController extends ChangeNotifier {
     loading = false;
     notifyListeners();
     if (args.autoPlay && !started && error == null) playCurrent();
+    if (error != null) return;
+    unawaited(_loadRelated());
+    unawaited(_loadStanding());
+  }
+
+  Future<void> _loadStanding() async {
+    final id = series?.id ?? movie!.id;
+    Future<void> add(Future<void> Function() load) async {
+      try {
+        await load();
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Numbers not loaded: ${e.runtimeType}');
+      }
+    }
+    await Future.wait([
+      add(() async => counts = await _repo.counts(id, series: isSeries)),
+      add(() async => rank = (await _repo.ranks(series: isSeries))[id]),
+    ]);
+  }
+
+  Future<void> _loadRelated() async {
+    try {
+      final items = await _repo.related(slug, series: isSeries);
+      related = [for (final i in items) if (i.slug.isNotBlank) i];
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Similar titles not loaded: ${e.runtimeType}');
+    }
   }
 
   PlaybackTarget? _quickTarget(String slug, WatchHistoryItem? h, DownloadItem? d) {
@@ -194,6 +328,51 @@ class DetailController extends ChangeNotifier {
     selected = episodes.firstWhereOrNull((e) => e.id == id) ??
         episodes.firstWhereOrNull((e) => e.episodeNumber == wantedEpisode) ??
         episodes.firstOrNull;
+    selectedSeason = season;
+    if (args.contentId == null) await _skipFinished();
+  }
+
+  static bool _isFinished(Episode e) => WatchHistoryStore.instance.progressOf(e.id) >= 1;
+
+  /// Moves [selected] on to the first episode that was not watched to the end.
+  Future<void> _skipFinished() async {
+    if (_index < 0 || !_isFinished(selected!)) return;
+    final next = episodes.skip(_index).firstWhereOrNull((e) => !_isFinished(e));
+    if (next != null) {
+      selected = next;
+      return;
+    }
+    final later = [
+      for (final s in series!.seasons) if (s.seasonNumber > season) s.seasonNumber,
+    ]..sort();
+    for (final number in later) {
+      final list = await _episodesOf(number);
+      final first = list.firstWhereOrNull((e) => !_isFinished(e));
+      if (list.isEmpty) return;
+      if (first == null) continue;
+      season = selectedSeason = number;
+      episodes = list;
+      selected = first;
+      return;
+    }
+  }
+
+  /// Catches up with what was watched in another player.
+  Future<void> followHistory() async {
+    final d = series;
+    final last = d == null
+        ? null
+        : WatchHistoryStore.instance.value.firstWhereOrNull(
+            (i) => i.contentType == 'episode' && i.slug == d.slug);
+    if (last != null) {
+      await selectSeason(last.seasonNumber ?? season);
+      final watched = episodes.firstWhereOrNull((e) => e.id == last.contentId);
+      if (_disposed || watched == null) return;
+      selected = watched;
+      selectedSeason = season;
+      await _skipFinished();
+    }
+    notifyListeners();
   }
 
   SeriesDetail? _offlineSeries(
@@ -253,6 +432,10 @@ class DetailController extends ChangeNotifier {
     if (request != _episodesRequest || _disposed) return;
     episodes = list;
     loadingEpisodes = false;
+    if (selected == null) {
+      selected = list.firstOrNull;
+      selectedSeason = number;
+    }
     notifyListeners();
   }
 
@@ -263,6 +446,7 @@ class DetailController extends ChangeNotifier {
     final inList = episodes.firstWhereOrNull((e) => e.id == t.contentId);
     if (inList != null) {
       selected = inList;
+      selectedSeason = season;
       notifyListeners();
     } else if (t.season != null && t.season != season && !loadingEpisodes) {
       selectSeason(t.season!).then((_) => _followSession());
@@ -315,17 +499,21 @@ class DetailController extends ChangeNotifier {
     posterUrl: series!.posterUrl, backdropUrl: series!.backdropUrl);
 
   void playEpisode(Episode e) {
+    selectedSeason = season;
+    _playEpisode(e);
+  }
+
+  void _playEpisode(Episode e) {
     final busy = session.target?.contentId == e.id && session.error == null;
     selected = e;
     notifyListeners();
-    if (!busy) session.play(_episodeTarget(e, season));
+    if (!busy) session.play(_episodeTarget(e, selectedSeason));
   }
 
   void playCurrent() {
     final m = movie;
     if (series != null) {
-      final e = selected ?? episodes.firstOrNull;
-      if (e != null) playEpisode(e);
+      if (selected case final e?) _playEpisode(e);
     } else if (m != null) {
       if (session.target?.contentId == m.id && session.error == null) return;
       session.play(PlaybackTarget(
@@ -352,9 +540,10 @@ class DetailController extends ChangeNotifier {
       createdAt: DateTime.now().millisecondsSinceEpoch));
   }
 
-  void downloadEpisode(Episode e) {
+  void downloadEpisode(Episode e, [int? ofSeason]) {
     final d = series;
     if (d == null) return;
+    final season = ofSeason ?? this.season;
     final t = _episodeTarget(e, season);
     DownloadManager.instance.enqueue(DownloadItem(
       contentId: e.id, contentType: 'episode', slug: d.slug, title: t.title,

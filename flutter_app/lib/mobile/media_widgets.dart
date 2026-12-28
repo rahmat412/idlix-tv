@@ -27,8 +27,11 @@ Future<void> toggleMyList(BuildContext context, MediaItem title) async {
 }
 
 class PosterCard extends StatelessWidget {
-  const PosterCard(this.item, {super.key, this.width});
+  const PosterCard(this.item, {super.key, this.width, this.onLeave});
   final MediaItem item;
+
+  /// Called before the title opens.
+  final VoidCallback? onLeave;
   final double? width;
 
   @override
@@ -36,7 +39,10 @@ class PosterCard extends StatelessWidget {
     width: width,
     child: InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => openDetail(context, DetailArgs.media(item)),
+      onTap: () {
+        onLeave?.call();
+        openDetail(context, DetailArgs.media(item));
+      },
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
         AspectRatio(
           aspectRatio: 2 / 3,
@@ -164,13 +170,15 @@ class TileRow extends StatelessWidget {
 }
 
 class PosterRow extends StatelessWidget {
-  const PosterRow(this.title, this.items, {super.key, this.ranked = false, this.more});
+  const PosterRow(
+    this.title, this.items, {super.key, this.ranked = false, this.more, this.onLeave});
   final String title;
   final Listing? more;
 
   /// Null while loading.
   final List<MediaItem>? items;
   final bool ranked;
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -185,7 +193,9 @@ class PosterRow extends StatelessWidget {
           itemCount: items?.length ?? 10,
           separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
-            final card = items == null ? _placeholder : PosterCard(items![i], width: 120);
+            final card = items == null
+                ? _placeholder
+                : PosterCard(items![i], width: 120, onLeave: onLeave);
             return ranked ? Ranked(i + 1, posterHeight: 180, child: card) : card;
           }),
       ),
@@ -202,8 +212,7 @@ const _placeholder = Pulse(
 /// Second line of a history card: episode name, else the time left.
 String historySubtitle(WatchHistoryItem i) {
   if (i.episodeTitle.isNotBlank) return i.episodeTitle!;
-  final left = i.durationMs - i.positionMs;
-  return left <= 0 ? '' : S.current.remainingMinutes((left ~/ 60000).clamp(1, 1 << 20));
+  return i.durationMs <= i.positionMs ? '' : S.current.remainingMinutes(i.minutesLeft);
 }
 
 Future<void> showHistoryOptions(BuildContext context, WatchHistoryItem item) async {

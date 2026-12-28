@@ -1,3 +1,4 @@
+import '../../l10n/strings.dart';
 import '../util/json.dart';
 import '../util/text.dart';
 
@@ -12,6 +13,12 @@ String tmdbImage(String? path, String size) {
   }
   if (path.startsWith('http') || path.startsWith('file:')) return path;
   return '$_tmdb$size$path';
+}
+
+/// The app opens these outside itself.
+String? _httpsUrl(Object? url) {
+  final text = asStringOrNull(url);
+  return Uri.tryParse(text ?? '')?.isScheme('https') ?? false ? text : null;
 }
 
 String formatRating(String? vote) =>
@@ -32,16 +39,28 @@ class Genre {
   final String id, name, slug;
 }
 
+/// Someone who made or acts in a title. [id] opens their other titles.
+class Person {
+  const Person(this.name, [this.id]);
+  final String name;
+  final int? id;
+}
+
 class CastMember {
-  const CastMember({this.id = '', this.name = '', this.character, this.profilePath});
+  const CastMember({
+    this.id = '', this.name = '', this.character, this.profilePath, this.personId,
+  });
   factory CastMember.fromJson(Json j) => CastMember(
     id: asString(j['id']),
     name: asString(j['name']),
     character: asStringOrNull(j['character']),
     profilePath: asStringOrNull(j['profilePath']),
+    personId: asIntOrNull(j['tmdbPersonId']),
   );
   final String id, name;
   final String? character, profilePath;
+  final int? personId;
+  Person get person => Person(name, personId);
   String get profileUrl => tmdbImage(profilePath, 'w342');
 }
 
@@ -160,8 +179,33 @@ class MediaPage {
       totalPages: asInt(p['totalPages'], 1),
     );
   }
+
+  /// What a person made, then what they act in, or the other way round. Each
+  /// part starts with the newest.
+  factory MediaPage.fromPerson(Json j, {required bool madeFirst}) {
+    List<MediaItem> both(String films, String series) => [
+      ...asList(j[films], MediaItem.fromJson),
+      ...asList(j[series], (i) => MediaItem.fromJson(i, defaultType: 'tv_series')),
+    ]..sort((a, b) => (b.releaseDate ?? '').compareTo(a.releaseDate ?? ''));
+    final made = both('directedMovies', 'createdSeries');
+    final acted = both('castMovies', 'castSeries');
+    return MediaPage(items: madeFirst ? [...made, ...acted] : [...acted, ...made]);
+  }
+
   final List<MediaItem> items;
   final int page, totalPages;
+}
+
+/// How often people saved or shared a title.
+class TitleCounts {
+  const TitleCounts({this.saved = 0, this.favourites = 0, this.shares = 0});
+  factory TitleCounts.fromJson(Json j) => TitleCounts(
+    saved: asInt(j['watchlistCount']),
+    favourites: asInt(j['favouriteCount']),
+    shares: asInt(j['shareCount']),
+  );
+  final int saved, favourites, shares;
+  bool get isEmpty => saved + favourites + shares == 0;
 }
 
 class MovieDetail {
@@ -175,15 +219,18 @@ class MovieDetail {
     this.tagline,
     this.posterPath,
     this.backdropPath,
+    this.logoPath,
     this.releaseDate,
     this.runtime,
     this.voteAverage,
     this.viewCount = 0,
     this.quality,
     this.country,
+    this.language,
     this.genres = const [],
     this.cast = const [],
     this.trailerUrl,
+    this.director,
   });
   factory MovieDetail.fromJson(Json j) => MovieDetail(
     id: asString(j['id']),
@@ -195,35 +242,44 @@ class MovieDetail {
     tagline: asStringOrNull(j['tagline']),
     posterPath: asStringOrNull(j['posterPath']),
     backdropPath: asStringOrNull(j['backdropPath']),
+    logoPath: asStringOrNull(j['logoPath']),
     releaseDate: asStringOrNull(j['releaseDate']),
     runtime: asIntOrNull(j['runtime']) ?? asIntOrNull(j['duration']),
     voteAverage: asStringOrNull(j['voteAverage']),
     viewCount: asInt(j['viewCount']),
     quality: asStringOrNull(j['quality']),
     country: asStringOrNull(j['country']),
+    language: asStringOrNull(j['originalLanguage']),
     genres: asList(j['genres'], Genre.fromJson),
     cast: asList(j['cast'], CastMember.fromJson),
-    trailerUrl: asStringOrNull(j['trailerUrl']),
+    trailerUrl: _httpsUrl(j['trailerUrl']),
+    director: switch (asString(j['director'])) {
+      '' => null,
+      final name => Person(name, asIntOrNull(j['directorTmdbId'])),
+    },
   );
 
   MovieDetail withSlug(String slug) => MovieDetail(
     id: id, tmdbId: tmdbId, imdbId: imdbId, title: title, slug: slug,
     overview: overview, tagline: tagline, posterPath: posterPath,
-    backdropPath: backdropPath, releaseDate: releaseDate, runtime: runtime,
+    backdropPath: backdropPath, logoPath: logoPath, releaseDate: releaseDate, runtime: runtime,
     voteAverage: voteAverage, viewCount: viewCount, quality: quality,
-    country: country, genres: genres, cast: cast, trailerUrl: trailerUrl,
+    country: country, language: language, genres: genres, cast: cast, trailerUrl: trailerUrl,
+    director: director,
   );
 
   final String id, title, slug;
   final int? tmdbId, runtime;
   final int viewCount;
-  final String? imdbId, overview, tagline, posterPath, backdropPath;
-  final String? releaseDate, voteAverage, quality, country, trailerUrl;
+  final String? imdbId, overview, tagline, posterPath, backdropPath, logoPath;
+  final String? releaseDate, voteAverage, quality, country, language, trailerUrl;
+  final Person? director;
   final List<Genre> genres;
   final List<CastMember> cast;
 
   String get posterUrl => tmdbImage(posterPath, 'w342');
   String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+  String get logoUrl => tmdbImage(logoPath, 'w500');
 }
 
 class Season {
@@ -279,6 +335,16 @@ class Episode {
   final String? overview, stillPath, airDate, voteAverage;
   final bool hasVideo;
   String get stillUrl => tmdbImage(stillPath, 'w500');
+
+  /// Length, first broadcast and rating, as far as they are known.
+  List<String> get facts {
+    final s = S.current, date = DateTime.tryParse(airDate ?? ''), vote = formatRating(voteAverage);
+    return [
+      if ((runtime ?? 0) > 0) s.minutes(runtime!),
+      if (date != null) s.date(date),
+      if (vote != 'N/A' && vote != '0.0') '★ $vote',
+    ];
+  }
 }
 
 class SeriesDetail {
@@ -292,16 +358,20 @@ class SeriesDetail {
     this.tagline,
     this.posterPath,
     this.backdropPath,
+    this.logoPath,
     this.firstAirDate,
     this.numberOfSeasons = 1,
     this.numberOfEpisodes = 1,
     this.voteAverage,
     this.country,
+    this.language,
     this.status,
     this.genres = const [],
     this.seasons = const [],
     this.cast = const [],
     this.defaultSeason,
+    this.trailerUrl,
+    this.creators = const [],
   });
   factory SeriesDetail.fromJson(Json j) {
     final ds = asMap(j['defaultSeason']);
@@ -315,33 +385,42 @@ class SeriesDetail {
       tagline: asStringOrNull(j['tagline']),
       posterPath: asStringOrNull(j['posterPath']),
       backdropPath: asStringOrNull(j['backdropPath']),
+      logoPath: asStringOrNull(j['logoPath']),
       firstAirDate: asStringOrNull(j['firstAirDate']),
       numberOfSeasons: asInt(j['numberOfSeasons'], 1),
       numberOfEpisodes: asInt(j['numberOfEpisodes'], 1),
       voteAverage: asStringOrNull(j['voteAverage']),
       country: asStringOrNull(j['country']),
+      language: asStringOrNull(j['originalLanguage']),
       status: asStringOrNull(j['status']),
       genres: asList(j['genres'], Genre.fromJson),
       seasons: asList(j['seasons'], Season.fromJson),
       cast: asList(j['cast'], CastMember.fromJson),
       defaultSeason: ds == null ? null : Season.fromJson(ds),
+      trailerUrl: _httpsUrl(j['trailerUrl']),
+      creators: [
+        for (final p in asList(j['createdBy'], (c) => Person(asString(c['name']), asIntOrNull(c['id']))))
+          if (p.name.isNotBlank) p,
+      ],
     );
   }
 
   SeriesDetail withSlug(String slug) => SeriesDetail(
     id: id, tmdbId: tmdbId, imdbId: imdbId, title: title, slug: slug,
     overview: overview, tagline: tagline, posterPath: posterPath,
-    backdropPath: backdropPath, firstAirDate: firstAirDate,
+    backdropPath: backdropPath, logoPath: logoPath, firstAirDate: firstAirDate,
     numberOfSeasons: numberOfSeasons, numberOfEpisodes: numberOfEpisodes,
-    voteAverage: voteAverage, country: country, status: status,
+    voteAverage: voteAverage, country: country, language: language, status: status,
     genres: genres, seasons: seasons, cast: cast, defaultSeason: defaultSeason,
+    trailerUrl: trailerUrl, creators: creators,
   );
 
   final String id, title, slug;
   final int? tmdbId;
   final int numberOfSeasons, numberOfEpisodes;
-  final String? imdbId, overview, tagline, posterPath, backdropPath;
-  final String? firstAirDate, voteAverage, country, status;
+  final String? imdbId, overview, tagline, posterPath, backdropPath, logoPath;
+  final String? firstAirDate, voteAverage, country, language, status, trailerUrl;
+  final List<Person> creators;
   final List<Genre> genres;
   final List<Season> seasons;
   final List<CastMember> cast;
@@ -349,6 +428,7 @@ class SeriesDetail {
 
   String get posterUrl => tmdbImage(posterPath, 'w342');
   String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+  String get logoUrl => tmdbImage(logoPath, 'w500');
 }
 
 class EpisodeResponse {

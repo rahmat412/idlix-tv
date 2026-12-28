@@ -106,6 +106,8 @@ class WatchHistoryItem {
 
   double get progress => durationMs <= 0 ? 0 : (positionMs / durationMs).clamp(0.0, 1.0);
 
+  int get minutesLeft => math.max(1, (durationMs - positionMs) ~/ 60000);
+
   /// In the last minute, or for a short video in the last tenth. This and
   /// [isUnfinished] are the website's rules, so that both list the same titles.
   bool get isFinished =>

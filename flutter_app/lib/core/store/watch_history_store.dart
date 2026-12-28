@@ -13,12 +13,21 @@ class WatchHistoryStore extends ValueNotifier<List<WatchHistoryItem>> {
   WatchHistoryStore._() : super(const []);
   static final instance = WatchHistoryStore._();
   static const _deviceKey = 'history_items_json';
-  static const _maxItems = 60;
+  static const _deviceFinishedKey = 'history_finished';
+  static const _maxItems = 60, _maxFinished = 3000;
   String? _account;
 
-  String get _key => _account == null ? _deviceKey : '${_deviceKey}_$_account';
+  /// Watched to the end, oldest first. The account's list leaves these out.
+  Set<String> _finished = {};
 
-  void load() => value = _read(_key);
+  String get _key => _account == null ? _deviceKey : '${_deviceKey}_$_account';
+  String get _finishedKey =>
+      _account == null ? _deviceFinishedKey : '${_deviceFinishedKey}_$_account';
+
+  void load() {
+    _finished = {...?Prefs.instance.getStringList(_finishedKey)};
+    value = _read(_key);
+  }
 
   static List<WatchHistoryItem> _read(String key) {
     try {
@@ -35,7 +44,16 @@ class WatchHistoryStore extends ValueNotifier<List<WatchHistoryItem>> {
     load();
   }
 
+  void _saveFinished(Iterable<String> ids) {
+    _finished = {...ids.skip(ids.length > _maxFinished ? ids.length - _maxFinished : 0)};
+    Prefs.instance.setStringList(_finishedKey, [..._finished]);
+  }
+
   void _save(List<WatchHistoryItem> items) {
+    final ended = {
+      for (final i in items) if (i.isFinished && !_finished.contains(i.contentId)) i.contentId,
+    };
+    if (ended.isNotEmpty) _saveFinished([..._finished, ...ended]);
     value = List.unmodifiable(items.take(_maxItems));
     _write(_key, value);
   }
@@ -99,9 +117,18 @@ class WatchHistoryStore extends ValueNotifier<List<WatchHistoryItem>> {
     return i == null || i.isFinished ? 0 : i.positionMs;
   }
 
+  /// From 0 to 1. A finished title that was started again counts from its new
+  /// position.
+  double progressOf(String contentId) {
+    final item = find(contentId);
+    if (item != null && item.isUnfinished) return item.progress;
+    return _finished.contains(contentId) || (item?.isFinished ?? false) ? 1 : 0;
+  }
+
   List<WatchHistoryItem> get unfinished => value.where((i) => i.isUnfinished).toList();
 
   void remove(String contentId) {
+    if (_finished.contains(contentId)) _saveFinished({..._finished}..remove(contentId));
     if (_account != null) {
       _write(_deviceKey, [
         for (final i in _read(_deviceKey)) if (i.contentId != contentId) i,
@@ -111,7 +138,11 @@ class WatchHistoryStore extends ValueNotifier<List<WatchHistoryItem>> {
   }
 
   void clear() {
-    if (_account != null) _write(_deviceKey, const []);
+    if (_account != null) {
+      _write(_deviceKey, const []);
+      Prefs.instance.remove(_deviceFinishedKey);
+    }
+    _saveFinished(const []);
     _save(const []);
   }
 

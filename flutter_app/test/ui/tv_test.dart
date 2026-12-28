@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idlix/tv/tv_comments_page.dart';
+import 'package:idlix/tv/tv_listing_page.dart';
+import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/player_appearance.dart';
 import 'package:idlix/core/repository/my_list.dart';
@@ -20,6 +23,7 @@ import 'package:idlix/tv/tv_settings_page.dart';
 import 'package:idlix/tv/tv_shell.dart';
 import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
+import 'package:idlix/ui/comment_view.dart';
 import 'package:idlix/ui/placeholders.dart';
 
 import '../fake_my_list_api.dart';
@@ -161,6 +165,117 @@ void main() {
     expect(find.widgetWithText(TvRow, S.current.myList), findsNothing);
     await _press(t, _down);
     expect(_focused<TvPosterCard>() ?? _focused<TvButton>(), isNotNull);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('detail: resumes, opens the trailer and reaches similar titles', (t) async {
+    catchLinks(t, works: 0);
+    watch(1, 3, 100);
+    watch(2, 1, 25);
+    const args = DetailArgs(contentType: 'series', slug: 'show');
+    final c = DetailController(args, repository: SeriesRepository());
+    await _pumpTv(t, TvDetailPage(args, controller: c));
+    await t.pumpAndSettle();
+    final s = S.current;
+    expect(_focused<TvButton>()?.label, '${s.resume} S2E1 • ${s.remainingMinutes(30)}');
+    expect(find.text('Ben'), findsOneWidget);
+    Future<void> opens(String label, String first) async {
+      await _press(t, _ok);
+      await t.pumpAndSettle();
+      expect(find.byType(TvListingPage), findsOneWidget, reason: label);
+      expect(_focused<TvPosterCard>()?.item.title, first);
+      Navigator.of(t.element(find.byType(TvListingPage))).pop();
+      await t.pumpAndSettle();
+    }
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, 'Ana');
+    await opens('Ana', 'By 7 1');
+    expect(_focused<TvButton>()?.label, 'Ana');
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, 'Drama');
+    await opens('Drama', 'Genre drama 1');
+    await _press(t, _down, 2);
+    expect(_focused<TvButton>()?.label, startsWith(s.resume));
+    await _press(t, _right, 2);
+    expect(_focused<TvButton>()?.label, s.trailer);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text(s.trailerNotOpened), findsOneWidget);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, s.trailer);
+    await _press(t, _down, 3);
+    await t.pumpAndSettle();
+    await _press(t, _left);
+    await opens('Cleo', 'With 9 1');
+    await _press(t, _down);
+    await t.pumpAndSettle();
+    expect(_focused<TvPosterCard>()?.item.title, startsWith('Like'));
+    expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).bottom, lessThanOrEqualTo(540));
+
+    watch(2, 1, 100);
+    await c.followHistory();
+    await _press(t, _up, 5);
+    await t.pumpAndSettle();
+    expect(find.text('${s.play} S2E2'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('detail: standing, order and all comments with the remote', (t) async {
+    const args = DetailArgs(contentType: 'series', slug: 'show');
+    final c = DetailController(args, repository: SeriesRepository());
+    await _pumpTv(t, TvDetailPage(args, controller: c));
+    await t.pumpAndSettle();
+    final s = S.current;
+    for (final fact in [s.country('KR'), s.ongoing, s.rankToday(3, series: true), '2.6K']) {
+      expect(find.text(fact), findsOneWidget, reason: fact);
+    }
+    await _press(t, _down);
+    await _press(t, _right, 4);
+    expect(_focused<TvButton>()?.label, s.newestFirst);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect((_focused<TvButton>()?.label, c.listedEpisodes.first.id), (s.oldestFirst, 's1e3'));
+
+    await _press(t, _down, 4);
+    await t.pumpAndSettle();
+    expect(find.text('${s.comments} • 7 • ★ 9.1/10'), findsOneWidget);
+    await _press(t, _left, 8);
+    await _press(t, _right);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    Comment? comment() => switch (FocusManager.instance.primaryFocus?.context) {
+      final BuildContext context => t.widgetList<CommentView>(find.descendant(
+        of: find.byElementPredicate((e) => e == context), matching: find.byType(CommentView)))
+          .firstOrNull?.comment,
+      null => null,
+    };
+    expect(comment()?.id, 'show-2');
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, s.moreReplies(2));
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text('@Eve Reply 3'), findsOneWidget);
+    await _press(t, _down, 6);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, s.moreComments);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text('About more, best'), findsOneWidget);
+    await _press(t, _up, 12);
+    await t.pumpAndSettle();
+    expect(find.byType(TvCommentsPage), findsOneWidget);
+    await _press(t, _left, 8);
+    expect(_focused<TvButton>()?.label, s.wholeSeries);
+    await _press(t, _right);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect((_focused<TvButton>()?.label, find.text('About s1e1, best').evaluate().length), ('S1E1', 1));
+    await _press(t, _right, 2);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text(s.noReviews), findsOneWidget);
+    expect(c.comments.reviewsOnly, isFalse);
     expect(t.takeException(), isNull);
   });
 

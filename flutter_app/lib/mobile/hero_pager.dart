@@ -145,7 +145,7 @@ class _HeroPagerState extends State<HeroPager> {
   String _genres(MediaItem m) => m.genres.take(4).map((g) => g.name).join(' • ');
 
   Widget _details(MediaItem m) => Column(spacing: 12, children: [
-    TitleLogo(m, width: 260, height: 90, fontSize: 24, alignment: Alignment.bottomCenter),
+    TitleLogo(m.title, m.logoUrl, width: 260, height: 90, fontSize: 24, alignment: Alignment.bottomCenter),
     if (m.genres.isNotEmpty)
       Text(_genres(m), maxLines: 1, overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
@@ -162,7 +162,7 @@ class _HeroPagerState extends State<HeroPager> {
 
   Widget _wideDetails(MediaItem m) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 14, children: [
-        TitleLogo(m, width: 360, height: 130, fontSize: 34),
+        TitleLogo(m.title, m.logoUrl, width: 360, height: 130, fontSize: 34),
         Text([if (m.year.isNotEmpty) m.year, if (m.genres.isNotEmpty) _genres(m)].join('  •  '),
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),

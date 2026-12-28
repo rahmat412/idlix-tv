@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:filter_player/filter_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idlix/mobile/listing_page.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/repository/watch_history_sync.dart';
@@ -24,6 +25,7 @@ import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
 import 'package:idlix/ui/ranked.dart';
 import 'package:idlix/ui/tile_art.dart';
+import 'package:idlix/ui/watched_mark.dart';
 import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_my_list_api.dart';
@@ -31,8 +33,10 @@ import '../fake_progress_api.dart';
 import '../support.dart';
 import 'fake_video.dart';
 
-Future<void> _pump(WidgetTester t, Widget child, {double textScale = 1}) async {
-  t.view.physicalSize = const Size(360, 740);
+Future<void> _pump(WidgetTester t, Widget child, {
+  double textScale = 1, Size size = const Size(360, 740),
+}) async {
+  t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
@@ -243,6 +247,124 @@ void main() {
     expect(find.text('Saved 1'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsOneWidget);
   });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('title page: details, progress and similar titles (text x$scale)', (t) async {
+      final opened = catchLinks(t);
+      watch(1, 1, 100);
+      watch(1, 2, 50);
+      const args = DetailArgs(contentType: 'series', slug: 'show');
+      await _pump(t, DetailPage(args, controller:
+        DetailController(args, repository: SeriesRepository())), textScale: scale);
+      await t.pump();
+      final s = S.current;
+      expect(find.text('Trust no one.'), findsOneWidget);
+      expect(find.text('${s.resume} S1E2 • ${s.remainingMinutes(20)}'), findsOneWidget);
+      await t.tap(find.text(s.trailer));
+      await t.pump();
+      expect(opened, ['https://www.youtube.com/watch?v=abc']);
+      expect(find.text(s.trailerNotOpened), findsNothing);
+      await t.tap(find.text(s.trailer));
+      await t.pumpAndSettle();
+      expect(find.text(s.trailerNotOpened), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text(s.trailerNotOpened), findsNothing);
+
+      final page = find.byType(Scrollable).first;
+      Future<void> opens(String label, String first) async {
+        await t.scrollUntilVisible(find.text(label), 100, scrollable: page);
+        await t.ensureVisible(find.text(label));
+        await t.pumpAndSettle();
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+        expect(find.widgetWithText(AppBar, label), findsOneWidget);
+        expect(find.text(first), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+      Future<void> staysHere(String label) async {
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+        expect(find.byType(ListingPage), findsNothing);
+      }
+      await opens('Drama', 'Genre drama 1');
+      await staysHere('Old');
+      await opens('Ana', 'By 7 1');
+      await staysHere('Ben');
+      await t.scrollUntilVisible(find.textContaining('2. Part 2'), 100, scrollable: page);
+      expect(find.bySemanticsLabel(RegExp('Part 1.*${s.watched}|${s.watched}.*Part 1', dotAll: true)),
+        findsOneWidget);
+      expect(t.widget<LinearProgressIndicator>(
+        find.descendant(of: find.byType(WatchedMark), matching: find.byType(LinearProgressIndicator)),
+      ).value, 0.5);
+      await opens('Cleo', 'With 9 1');
+      await t.scrollUntilVisible(find.text('Like 1'), 100, scrollable: page);
+      expect(find.text(s.moreLikeThis), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final (size, scale) in [
+    (const Size(360, 740), 1.0), (const Size(360, 740), 1.6), (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('title page: standing, order and comments at $size (text x$scale)', (t) async {
+      const args = DetailArgs(contentType: 'series', slug: 'show');
+      final c = DetailController(args, repository: SeriesRepository());
+      await _pump(t, DetailPage(args, controller: c), textScale: scale, size: size);
+      await t.pump();
+      await t.pump();
+      final s = S.current;
+      for (final fact in ['2026', s.seasonCount(2), s.country('KR'), 'KO', s.ongoing]) {
+        expect(find.text(fact), findsOneWidget, reason: fact);
+      }
+      expect(find.text('HD'), findsNothing);
+      final page = find.byType(Scrollable).first;
+      Future<void> see(Finder what) async {
+        await t.scrollUntilVisible(what, 120, scrollable: page);
+        await t.ensureVisible(what);
+        await t.pumpAndSettle();
+      }
+      await see(find.text(s.rankToday(3, series: true)));
+      expect(find.text('2.6K'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(s.favouriteCount(12))), findsOneWidget);
+      await see(find.byTooltip(s.newestFirst));
+      await t.tap(find.byTooltip(s.newestFirst));
+      await t.pump();
+      expect([for (final e in c.listedEpisodes) e.id], ['s1e3', 's1e2', 's1e1']);
+      expect(c.upcoming.first.id, 's1e2');
+      await see(find.textContaining('${s.date(DateTime(2026, 12, 3))} • ★ 8.0'));
+
+      await see(find.text('9.1/10'));
+      await see(find.text('About show, best'));
+      await see(find.text(s.moreReplies(2)));
+      await t.tap(find.text(s.moreReplies(2)));
+      await t.pumpAndSettle();
+      expect(find.text('@Eve Reply 3'), findsOneWidget);
+      expect(find.text('Reply 1'), findsOneWidget);
+      await see(find.text(s.moreComments));
+      await t.tap(find.text(s.moreComments));
+      await t.pumpAndSettle();
+      await see(find.text('About more, best'));
+      expect(find.text(s.moreComments), findsNothing);
+
+      await t.scrollUntilVisible(find.byIcon(Icons.sort), -120, scrollable: page);
+      await t.ensureVisible(find.byIcon(Icons.sort));
+      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Icons.sort));
+      await t.pumpAndSettle();
+      await t.tap(find.text(s.sortLatest).last);
+      await t.pumpAndSettle();
+      expect(c.comments.comments.first.text, 'About show, latest');
+      await t.tap(find.widgetWithText(ChoiceChip, 'S1E1'));
+      await t.pumpAndSettle();
+      expect(c.comments.comments.first.text, 'About s1e1, latest');
+      await t.tap(find.widgetWithText(ChoiceChip, s.reviews));
+      await t.pumpAndSettle();
+      expect(find.text(s.noReviews), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('My List button saves to the account and says when it cannot', (t) async {
     final api = FakeMyListApi();
