@@ -23,7 +23,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late final _feed = widget.feed ?? 
+  late final _feed = widget.feed ??
       HomeFeed(mobileHomeRows(), featured: IdlixRepository.instance.featured);
 
   @override
