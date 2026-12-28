@@ -53,7 +53,15 @@ jobs:
         run: |
           tools/desktop_video.sh
           run=; [ "$RUNNER_OS" = Linux ] && run='xvfb-run -a dbus-run-session'
-          $run flutter test integration_test -d ${{ matrix.target }}
+          # The default reporter on GitHub ticks tests even when the app crashed under them.
+          $run flutter test integration_test -d ${{ matrix.target }} -r expanded
+
+      - name: Show where the Linux app stopped
+        if: failure() && matrix.target == 'linux'
+        run: |
+          sudo apt-get install -yqq gdb
+          xvfb-run -a dbus-run-session timeout 120 gdb -batch -ex 'handle SIGPIPE nostop noprint' \
+            -ex run -ex bt -ex 'info threads' build/linux/x64/debug/bundle/idlix 2>&1 | tail -150
 
       - name: Build the release file
         run: tools/release.sh ${{ matrix.target }}
