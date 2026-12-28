@@ -54,6 +54,7 @@ jobs:
         run: curl -s -o /dev/null -w 'HTTP %{http_code}\n' https://z4.idlixku.com/ || true
 
       - name: Try the player and the security check
+        timeout-minutes: 8
         run: |
           tools/desktop_video.sh
           run=
@@ -65,22 +66,10 @@ jobs:
           # The default reporter on GitHub ticks tests even when the app crashed under them.
           $run flutter test integration_test -d ${{ matrix.target }} -r expanded
 
-      - name: Try each video decoder alone
-        if: failure() && matrix.target == 'linux'
-        run: |
-          sed -e "s#^import 'package:video_player/video_player.dart';#&\nimport 'package:fvp/fvp.dart' as fvp;#" \
-              -e "s#^  setUpAll(() async {#&\n    fvp.registerWith(options: {'video.decoders': const String.fromEnvironment('DECODERS').split(' ')});#" \
-              integration_test/app_test.dart > integration_test/decoder_test.dart
-          for d in FFmpeg 'VAAPI FFmpeg' 'CUDA FFmpeg' 'VDPAU FFmpeg'; do
-            rm -f /tmp/core.*
-            echo "== $d"
-            xvfb-run -a dbus-run-session flutter test integration_test/decoder_test.dart -d linux \
-              -r expanded --dart-define="DECODERS=$d" || true
-          done
-
       - name: Show where the Linux app stopped
         if: failure() && matrix.target == 'linux'
         run: |
+          ls /tmp/core.* || exit 0
           sudo apt-get install -yqq gdb >/dev/null
           for core in /tmp/core.*; do
             gdb -batch -ex bt -ex 'x/80a $sp' -ex 'info sharedlibrary' \

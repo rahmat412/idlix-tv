@@ -8,6 +8,7 @@ import '../core/models/playback.dart';
 import '../core/net/api_client.dart';
 import '../l10n/strings.dart';
 import '../playback/playback_session.dart';
+import '../platform/linux_check_window.dart';
 import 'app_colors.dart';
 
 /// Shows the server's Cloudflare Turnstile widget. The viewer completes the
@@ -23,7 +24,8 @@ class VerificationOverlay extends StatefulWidget {
 
 class _VerificationOverlayState extends State<VerificationOverlay> {
   late final VerificationChallenge _challenge = widget.session.challenge!;
-  late final WebViewController _web;
+  /// Null on Linux, which shows the check in a window of its own.
+  WebViewController? _web;
   late final bool _small = widget.session.renewing;
   String? _error;
   bool _placed = false;
@@ -31,9 +33,20 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
   @override
   void initState() {
     super.initState();
-    _web = WebViewController()
+    if (!Platform.isLinux) _web = _createWebView();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    if (Platform.isLinux) LinuxCheckWindow.close();
+    super.dispose();
+  }
+
+  WebViewController _createWebView() {
+    final web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel('IdlixTurnstile', onMessageReceived: _onMessage)
+      ..addJavaScriptChannel('IdlixTurnstile', onMessageReceived: (m) => _onMessage(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onPageFinished: (_) => _placeWidget(),
         onHttpError: (_) {}, // Must be set: the Windows web view calls it blindly.
@@ -42,23 +55,34 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
         },
       ));
     // Not available on macOS; the page paints the same colour itself.
-    if (!Platform.isMacOS) _web.setBackgroundColor(const Color(0xFF1A1A1A));
-    _load();
+    if (!Platform.isMacOS) web.setBackgroundColor(const Color(0xFF1A1A1A));
+    return web;
   }
 
   Future<void> _load() async {
-    final origin = Uri.parse(_challenge.originUrl);
+    final page = Uri.parse(_challenge.originUrl).resolve('/__idlix_verify');
+    final web = _web;
+    if (web == null) {
+      return LinuxCheckWindow.open(
+        title: S.current.securityVerification,
+        html: _page(_challenge.siteKey, _challenge.action),
+        baseUrl: page,
+        deviceId: ApiClient.instance.deviceId,
+        onMessage: _onMessage,
+        onClosed: () => widget.session.answerChallenge(null),
+      );
+    }
     if (Platform.isWindows) {
       // Its web view cannot show our HTML under the site's address, so it opens
       // the address itself and [_placeWidget] puts the same HTML there.
       _placed = false;
-      return _web.loadRequest(origin.resolve('/__idlix_verify'));
+      return web.loadRequest(page);
     }
     await WebViewCookieManager().setCookie(WebViewCookie(
-      name: 'did', value: ApiClient.instance.deviceId, domain: origin.host));
-    await _web.loadHtmlString(
+      name: 'did', value: ApiClient.instance.deviceId, domain: page.host));
+    await web.loadHtmlString(
       _page(_challenge.siteKey, _challenge.action),
-      baseUrl: origin.resolve('/__idlix_verify').toString(),
+      baseUrl: '$page',
     );
   }
 
@@ -67,13 +91,13 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
     _placed = true;
     final did = jsonEncode('did=${ApiClient.instance.deviceId};path=/;secure');
     final html = jsonEncode(_page(_challenge.siteKey, _challenge.action));
-    await _web.runJavaScript('document.cookie=$did;'
+    await _web!.runJavaScript('document.cookie=$did;'
         'document.open();document.write($html);document.close();');
   }
 
-  void _onMessage(JavaScriptMessage message) {
+  void _onMessage(String message) {
     if (!mounted) return;
-    final data = jsonDecode(message.message) as Map<String, Object?>;
+    final data = jsonDecode(message) as Map<String, Object?>;
     final token = (data['token'] as String?)?.trim() ?? '';
     if (token.isNotEmpty) {
       widget.session.answerChallenge(token);
@@ -123,6 +147,13 @@ window.onTurnstileReady = function () {
 </html>
 ''';
 
+  Widget _check(S s, double width, double height) => SizedBox(
+    width: width,
+    height: height,
+    child: _web == null
+        ? Center(child: Text(s.checkInOtherWindow, textAlign: TextAlign.center))
+        : WebViewWidget(controller: _web!));
+
   Widget _card(S s) => Align(
     alignment: Alignment.bottomRight,
     child: SafeArea(
@@ -152,7 +183,7 @@ window.onTurnstileReady = function () {
                 onPressed: () => widget.session.answerChallenge(null),
                 icon: const Icon(Icons.close, size: 18)),
             ]),
-            SizedBox(width: 300, height: 66, child: WebViewWidget(controller: _web)),
+            _check(s, 300, 66),
           ]),
         ),
       ),
@@ -183,7 +214,7 @@ window.onTurnstileReady = function () {
               Text(s.securityVerificationDesc,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-              SizedBox(width: 340, height: 96, child: WebViewWidget(controller: _web)),
+              _check(s, 340, 96),
               if (_error != null)
                 Text(s.verificationFailed(_error!),
                   textAlign: TextAlign.center,

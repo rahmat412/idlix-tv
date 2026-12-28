@@ -66,6 +66,7 @@ class S {
   String get securityVerification => _t('Security Verification', 'Verifikasi Keamanan');
   String get keepingVideoGoing => _t('Keeping your video going', 'Menjaga video tetap berjalan');
   String get securityVerificationDesc => _t('Complete the security check below to start playback.', 'Selesaikan verifikasi keamanan di bawah untuk memulai pemutaran.');
+  String get checkInOtherWindow => _t('Complete the check in the window that just opened.', 'Selesaikan verifikasi di jendela yang baru terbuka.');
   String verificationFailed(Object a1) => _t('Verification failed ($a1). Please try again.', 'Verifikasi gagal ($a1). Silakan coba lagi.');
   String get failedToPlay => _t('Failed to play video', 'Gagal memuat video');
   String get tryAgain => _t('Try Again', 'Coba Lagi');
