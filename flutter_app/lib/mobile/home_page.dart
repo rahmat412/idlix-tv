@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
 import '../features/feed_rows.dart';
@@ -56,7 +57,8 @@ class _HomePageState extends State<HomePage> {
       if (_feed.isEmpty && _feed.loading && history.isEmpty) return const Spinner();
       return RefreshIndicator(
         color: AppColors.red,
-        onRefresh: _feed.load,
+        onRefresh: () =>
+            Future.wait([_feed.load(), WatchHistorySync.instance.refresh(force: true)]),
         child: _feed.isEmpty && !_feed.loading && history.isEmpty
             ? Column(children: [
                 const SafeArea(bottom: false, child: HomeHeader()),

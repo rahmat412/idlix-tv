@@ -225,6 +225,8 @@ class IdlixRepository {
       viewerTier: claim.viewerTier,
       maxHeight: claim.maxHeight,
       issuedAt: DateTime.now(),
+      progressToken: claim.progressToken,
+      playbackSessionId: claim.playbackSessionId,
     );
   }
 

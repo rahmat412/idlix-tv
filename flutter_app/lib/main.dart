@@ -8,6 +8,7 @@ import 'app_info.dart';
 import 'core/config.dart';
 import 'core/net/api_client.dart';
 import 'core/repository/auth_repository.dart';
+import 'core/repository/watch_history_sync.dart';
 import 'core/store/auth_session_store.dart';
 import 'core/store/player_appearance_store.dart';
 import 'core/store/player_settings_store.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   PlayerSettingsStore.instance.load();
   PlayerAppearanceStore.instance.load();
   WatchHistoryStore.instance.load();
+  WatchHistorySync.instance.start();
   if (!AppInfo.isTv) {
     await DownloadStore.instance.load();
     DownloadManager.instance.init();

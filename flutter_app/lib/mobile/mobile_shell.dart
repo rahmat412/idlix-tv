@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/update/update_manager.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
@@ -37,10 +38,14 @@ class _MobileShellState extends State<MobileShell> {
     super.dispose();
   }
 
-  void _select(int i) => setState(() {
-    _index = i;
-    _visited.add(i);
-  });
+  void _select(int i) {
+    setState(() {
+      _index = i;
+      _visited.add(i);
+    });
+    // Home and the library show the watch history.
+    if (i == 0 || i == 4) WatchHistorySync.instance.refresh();
+  }
 
   Future<void> _promptUpdate() async {
     final m = UpdateManager.instance;

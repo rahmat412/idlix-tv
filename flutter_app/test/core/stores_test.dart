@@ -9,6 +9,7 @@ import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/player_appearance_store.dart';
 import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/store/prefs.dart';
+import 'package:idlix/core/models/watch_history_item.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,7 +66,17 @@ void main() {
     expect(s.value.backgroundColor, PlayerAppearance.defaultBackground);
   });
 
-  test('watch history keeps progress, order and the 95 % rule', () {
+  test('a title is finished in its last minute, as on the website', () {
+    WatchHistoryItem at(int seconds, int of) => WatchHistoryItem(
+      contentId: 'a', title: 'A', positionMs: seconds * 1000, durationMs: of * 1000);
+    expect([for (final s in [29, 30, 6530, 6539, 6540, 6600]) at(s, 6600).isUnfinished],
+      [false, true, true, true, false, false]);
+    expect([for (final s in [269, 270]) at(s, 300).isUnfinished], [true, false],
+      reason: 'the last tenth of a short video');
+    expect(at(60, 0).isUnfinished, isTrue, reason: 'length not known yet');
+  });
+
+  test('watch history keeps progress, order and starts finished titles over', () {
     final s = WatchHistoryStore.instance..load();
     s
       ..recordStart(contentId: 'a', contentType: 'movie', title: 'A', posterUrl: '/a.jpg')

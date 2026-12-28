@@ -139,6 +139,9 @@ class S {
   String shareMovieText(Object a1, Object a2) => _t('Watch $a1 on IDLIX: $a2', 'Tonton $a1 di IDLIX: $a2');
   String get filterAll => _t('All', 'Semua');
   String get clearHistoryTitle => _t('Clear Watch History', 'Hapus Riwayat Menonton');
+  String get clearAccountHistoryMessage => _t('This also clears Continue Watching, recent activity and watched marks on your account, including on the website. This cannot be undone.', 'Ini juga menghapus Lanjut Nonton, aktivitas terbaru, dan penanda sudah ditonton di akun Anda, termasuk di situs web. Tindakan ini tidak bisa dibatalkan.');
+  String get historyNotChangedTitle => _t('Nothing was removed', 'Tidak ada yang dihapus');
+  String get historyNotChanged => _t('Your account could not be updated. Check your connection and try again.', 'Akun Anda tidak dapat diperbarui. Periksa koneksi lalu coba lagi.');
   String get clearHistoryMessage => _t('Are you sure you want to remove all items from your watch history?', 'Apakah Anda yakin ingin menghapus semua daftar riwayat menonton?');
   String get cancel => _t('Cancel', 'Batal');
   String get retry => _t('Retry', 'Coba Lagi');

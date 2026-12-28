@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:idlix/core/models/catalog.dart';
+import 'package:idlix/core/models/auth.dart';
+import 'package:idlix/core/repository/watch_history_sync.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
+import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
 import 'package:idlix/mobile/account_page.dart';
@@ -13,6 +17,7 @@ import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
 import 'package:idlix/ui/app_colors.dart';
 
+import '../fake_progress_api.dart';
 import '../support.dart';
 
 Future<void> _pump(WidgetTester t, Widget child, {double textScale = 1}) async {
@@ -82,6 +87,32 @@ void main() {
     await t.pump(SearchFeed.debounce);
     await t.pump();
     expect(find.byType(PosterCard), findsNWidgets(4));
+  });
+
+  testWidgets('library: clearing the account says so, and keeps all when it fails', (t) async {
+    final api = FakeProgressApi()..titles = [serverTitle('Seen', 300)];
+    final sync = WatchHistorySync.instance = WatchHistorySync(api: api)..start();
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u'));
+    addTearDown(() {
+      AuthSessionStore.instance.setGuest();
+      sync.dispose();
+      WatchHistorySync.instance = WatchHistorySync();
+    });
+    await _pump(t, LibraryPage(tab: ValueNotifier(LibraryTab.history)));
+    expect(find.text('Seen'), findsOneWidget);
+    for (final failing in [true, false]) {
+      api.failing = failing;
+      await t.tap(find.byIcon(Icons.delete_outline));
+      await t.pumpAndSettle();
+      expect(find.text(S.current.clearAccountHistoryMessage), findsOneWidget);
+      await t.tap(find.byType(TextButton).last);
+      await t.pumpAndSettle();
+      expect(find.text(S.current.historyNotChanged), failing ? findsOneWidget : findsNothing);
+      expect(find.text('Seen'), failing ? findsOneWidget : findsNothing);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+    }
+    expect(api.cleared, 1);
   });
 
   testWidgets('library: history clears only after confirming', (t) async {

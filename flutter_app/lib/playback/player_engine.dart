@@ -9,6 +9,7 @@ import '../core/hls/hls_proxy.dart';
 import '../core/models/playback.dart';
 import '../core/player/player_helpers.dart';
 import '../core/player/subtitles.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/player_settings_store.dart';
 import '../core/store/watch_history_store.dart';
 import '../l10n/strings.dart';
@@ -59,6 +60,8 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Belongs to [controller]; the session may already have moved on.
   PlaybackTarget? _openedTarget;
+  ResolvedPlayback? _openedStream;
+  ProgressReporter? _reporter;
   SubtitleTrack? _loadedSubtitle;
   CueTimeline cues = CueTimeline(const []);
   int _generation = 0;
@@ -111,6 +114,8 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         unawaited(_open(stream, session.startPositionMs));
       }
+    } else if (_openedStream != null) {
+      _openedStream = stream; // It may have a newer address and token.
     }
     _syncSubtitle(stream);
     notifyListeners();
@@ -132,9 +137,13 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _close() async {
     _generation++;
     saveProgress();
+    _report();
+    _reporter?.close();
+    _reporter = null;
     final c = controller;
     controller = null;
     _openedTarget = null;
+    _openedStream = null;
     c?.removeListener(_onValue);
     _hls?.close();
     _hls = null;
@@ -155,7 +164,11 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed || _openedId != id) return;
     final generation = ++_generation;
     _ended = false;
-    _openedTarget = session.target;
+    final target = _openedTarget = session.target;
+    _openedStream = stream;
+    _reporter = target == null
+        ? null
+        : WatchHistorySync.instance.reporter(target.contentType, target.contentId, startMs);
     _lastSavedMs = startMs;
     position.value = startMs;
     try {
@@ -278,6 +291,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       _publish();
       notifyListeners();
     }
+    if (settled) _report();
     if (settled && v.isCompleted && !_ended) {
       _ended = true;
       saveProgress();
@@ -290,6 +304,15 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (t == null || !isReady || durationMs <= 0) return;
     _lastSavedMs = position.value;
     WatchHistoryStore.instance.updateProgress(t.contentId, position.value, durationMs);
+  }
+
+  void _report() {
+    final v = _value;
+    if (v == null || !v.isInitialized) return;
+    _reporter?.update(
+      _openedStream,
+      positionMs: position.value, durationMs: durationMs,
+      playing: v.isPlaying, buffering: v.isBuffering);
   }
 
   Future<void> play() async {
@@ -326,6 +349,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     final target = ms.clamp(0, durationMs);
     position.value = target;
     if (target < durationMs) _ended = false;
+    _reporter?.jumped();
     _seeksPending++;
     try {
       await controller?.seekTo(Duration(milliseconds: target));
@@ -414,6 +438,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       saveProgress();
+      _reporter?.flush();
       if (isPlaying && (isTv || !_settings.backgroundPlayEnabled)) {
         _resumeOnForeground = true;
         unawaited(pause());

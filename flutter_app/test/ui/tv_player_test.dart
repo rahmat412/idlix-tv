@@ -5,6 +5,11 @@ import 'package:idlix/core/hls/hls_proxy.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/models/subdl.dart';
+import 'package:idlix/core/models/auth.dart';
+import 'package:idlix/core/repository/watch_history_sync.dart';
+import 'package:idlix/core/repository/watch_progress_api.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
+import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/tv/tv_player_page.dart';
@@ -13,6 +18,7 @@ import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../fake_progress_api.dart';
 import '../support.dart';
 import 'fake_video.dart';
 
@@ -60,6 +66,7 @@ void main() {
     final session = PlaybackSession(sources: PlaybackSources(
       resolve: (_, _, _, _) async => ResolvedPlayback(
         hlsMasterUrl: 'http://127.0.0.1:9/master.m3u8?t=${++resolved}',
+        progressToken: 'token', playbackSessionId: 'session',
         subtitles: const [
           SubtitleTrack(lang: 'en', label: 'English', path: 'http://127.0.0.1:9/en.vtt'),
           SubtitleTrack(lang: 'id', label: 'Indonesia', path: 'http://127.0.0.1:9/id.vtt'),
@@ -253,5 +260,28 @@ void main() {
     await press(t, LogicalKeyboardKey.select);
     await settle(t);
     expect(button(), 'Pause');
+  });
+
+  testWidgets('continues where the account stopped, and tells it where this ends', (t) async {
+    final api = FakeProgressApi()
+      ..positions['m'] = const ServerProgress(progressSec: 32, durationSec: 40);
+    final sync = WatchHistorySync.instance = WatchHistorySync(api: api)..start();
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u'));
+    addTearDown(() {
+      AuthSessionStore.instance.setGuest();
+      sync.dispose();
+      WatchHistorySync.instance = WatchHistorySync();
+    });
+    final session = await open(t);
+    await settle(t, 600);
+    expect(session.startPositionMs, 32000);
+    expect(video.log, contains('seek 32'));
+    expect(api.sent.first['progress'], 32);
+    video.at = const Duration(seconds: 36);
+    await settle(t, 600);
+    await t.pumpWidget(const SizedBox());
+    await settle(t);
+    expect(api.sent.last['progress'], 36);
+    expect(WatchHistoryStore.instance.find('m')?.synced, isTrue);
   });
 }

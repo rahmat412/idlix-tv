@@ -9,7 +9,7 @@ Future<void> resetStores() async {
   SharedPreferences.setMockInitialValues({});
   await Prefs.init();
   await Prefs.instance.clear();
-  WatchHistoryStore.instance.load();
+  WatchHistoryStore.instance.useAccount(null);
   PlayerSettingsStore.instance.load();
   PlayerAppearanceStore.instance.load();
 }

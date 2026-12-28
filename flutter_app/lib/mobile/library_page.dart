@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_manager.dart';
@@ -31,11 +32,14 @@ class _LibraryPageState extends State<LibraryPage> {
   Future<void> _confirmClear(LibraryTab tab) async {
     final s = S.current;
     final history = tab == LibraryTab.history;
+    final sync = WatchHistorySync.instance;
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(history ? s.clearHistoryTitle : s.downloadClearAllTitle),
-        content: Text(history ? s.clearHistoryMessage : s.downloadClearAllMessage),
+        content: Text(!history
+            ? s.downloadClearAllMessage
+            : sync.isActive ? s.clearAccountHistoryMessage : s.clearHistoryMessage),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(s.cancel)),
           TextButton(
@@ -43,7 +47,9 @@ class _LibraryPageState extends State<LibraryPage> {
             child: Text(s.clearAll, style: const TextStyle(color: AppColors.red))),
         ]));
     if (yes != true) return;
-    history ? WatchHistoryStore.instance.clear() : await _manager.clearAll();
+    if (!history) return _manager.clearAll();
+    if (await sync.clear() || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s.historyNotChanged)));
   }
 
   @override

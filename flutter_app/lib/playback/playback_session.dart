@@ -10,6 +10,7 @@ import '../core/net/api_client.dart';
 import '../core/player/player_helpers.dart';
 import '../core/repository/idlix_repository.dart';
 import '../core/repository/subdl_repository.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/util/locale_helper.dart';
 import '../core/util/subdl_title_cleaner.dart';
@@ -179,10 +180,14 @@ class PlaybackSession extends ChangeNotifier {
   void _abort() {
     _cancel.cancel();
     _renewal = null;
+    final open = target;
+    if (open != null) WatchHistorySync.instance.closed(open.contentId);
     answerChallenge(null);
   }
 
-  Future<void> play(PlaybackTarget t) async {
+  /// With [samePlace] it goes on where this device stopped, without asking the
+  /// account.
+  Future<void> play(PlaybackTarget t, {bool samePlace = false}) async {
     _abort();
     final cancel = _cancel = CancelToken();
     final history = WatchHistoryStore.instance;
@@ -197,6 +202,10 @@ class PlaybackSession extends ChangeNotifier {
     subtitle = null;
     subdl._reset();
     startPositionMs = history.savedPosition(t.contentId);
+    final sync = WatchHistorySync.instance..opened(t.contentId);
+    final resume = samePlace && startPositionMs > 0
+        ? null
+        : sync.resumePosition(t.contentType, t.contentId);
     history.recordStart(
       contentId: t.contentId,
       contentType: t.contentType,
@@ -227,7 +236,10 @@ class PlaybackSession extends ChangeNotifier {
         (c) => _verify(c, cancel),
         cancel,
       );
-      if (!cancel.isCancelled) _ready(resolved);
+      final position = resume == null ? startPositionMs : await resume;
+      if (cancel.isCancelled) return;
+      startPositionMs = position;
+      _ready(resolved);
     } on CancelledException {
       // Superseded by another title, or the player was closed.
     } catch (e) {
@@ -267,7 +279,7 @@ class PlaybackSession extends ChangeNotifier {
     final t = target;
     if (t == null) return;
     IdlixRepository.clearPlaybackCache();
-    await play(t);
+    await play(t, samePlace: true);
   }
 
   /// Gets a newer address for the video that is playing, without interrupting it.
@@ -292,7 +304,7 @@ class PlaybackSession extends ChangeNotifier {
       final fresh = await _sources.resolve(t, (_) {}, (c) => _verify(c, cancel), cancel);
       final current = stream;
       if (cancel.isCancelled || current == null || fresh.hlsMasterUrl.isBlank) return null;
-      stream = current.withAddress(fresh.hlsMasterUrl, fresh.issuedAt ?? now());
+      stream = current.renewedBy(fresh, fresh.issuedAt ?? now());
       return fresh.hlsMasterUrl;
     } catch (e) {
       debugPrint('Address not renewed: ${e.runtimeType}');

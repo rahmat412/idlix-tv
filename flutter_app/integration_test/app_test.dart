@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idlix/core/config.dart';
+import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/net/api_client.dart';
+import 'package:idlix/core/repository/watch_history_sync.dart';
+import 'package:idlix/core/repository/watch_progress_api.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/prefs.dart';
 import 'package:idlix/platform/desktop_web_view.dart';
 import 'package:idlix/playback/playback_session.dart';
@@ -12,6 +16,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+
+import '../test/fake_progress_api.dart';
 
 /// What only a real device can show: that this platform's video player and web
 /// view work with the app. Run with `flutter test integration_test -d <device>`.
@@ -36,10 +42,19 @@ void main() {
     }
   }
 
-  testWidgets('plays, skips and pauses a stream', (t) async {
+  testWidgets('plays, skips and pauses a stream, and tells the account', (t) async {
+    final account = FakeProgressApi()
+      ..positions['test'] = const ServerProgress(progressSec: 60, durationSec: 634);
+    final sync = WatchHistorySync.instance = WatchHistorySync(api: account)..start();
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'test'));
+    addTearDown(() {
+      AuthSessionStore.instance.setGuest();
+      sync.dispose();
+    });
     final session = PlaybackSession(sources: PlaybackSources(
       resolve: (_, _, _, _) async => const ResolvedPlayback(
-        hlsMasterUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')));
+        hlsMasterUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+        progressToken: 'token', playbackSessionId: 'session')));
     final engine = PlayerEngine(session);
     await t.pumpWidget(MaterialApp(
       theme: buildTheme(tv: false),
@@ -51,8 +66,9 @@ void main() {
     await session.play(target);
     void healthy() => expect(session.error, isNull);
 
-    await until(t, () => engine.position.value > 2000 || session.error != null, 'playing');
+    await until(t, () => engine.position.value > 63000 || session.error != null, 'playing');
     healthy();
+    expect(account.sent.first['progress'], inInclusiveRange(58, 64));
     expect(engine.durationMs, greaterThan(600000));
     expect(engine.controller!.value.size.width, greaterThan(0));
     expect(engine.qualities, isNotEmpty);
@@ -62,6 +78,8 @@ void main() {
     healthy();
     await engine.pause();
     await until(t, () => !engine.isPlaying, 'pausing');
+    await until(t, () => (account.sent.last['progress'] as int) >= 300, 'saving the position');
+    expect(account.sent.last['watchedSeconds'], inInclusiveRange(1, 30));
 
     await t.pumpWidget(const SizedBox());
     engine.dispose();

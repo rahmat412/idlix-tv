@@ -140,6 +140,10 @@ class ApiClient {
   Future<ApiResponse> post(Uri uri, Json body, {Map<String, String> headers = const {}}) =>
       _call('POST', uri, body: body, headers: headers);
 
+  Future<ApiResponse> patch(Uri uri, Json body) => _call('PATCH', uri, body: body);
+
+  Future<ApiResponse> delete(Uri uri) => _call('DELETE', uri);
+
   Future<ApiResponse> _call(
     String method,
     Uri uri, {
@@ -192,7 +196,7 @@ class ApiClient {
         final req = await http.openUrl(currentMethod, current);
         req.followRedirects = false;
         _applyHeaders(req, current, headers);
-        if (currentMethod == 'POST') {
+        if (currentMethod == 'POST' || currentMethod == 'PATCH') {
           final bytes = utf8.encode(jsonEncode(body ?? const {}));
           req.headers.contentType = ContentType.json;
           req.contentLength = bytes.length;
@@ -209,8 +213,12 @@ class ApiClient {
           }
           // Never replay a request body (credentials, claims) on a foreign site.
           final keepsMethod = const {307, 308}.contains(res.statusCode);
-          if (keepsMethod && currentMethod == 'POST' && !_sameSite(current, next)) {
-            throw const HttpException('Refusing cross-site POST redirect');
+          if (keepsMethod && currentMethod != 'GET' && !_sameSite(current, next)) {
+            throw HttpException('Refusing cross-site $currentMethod redirect');
+          }
+          // As a GET it would succeed without having changed anything.
+          if (!keepsMethod && (currentMethod == 'PATCH' || currentMethod == 'DELETE')) {
+            throw HttpException('Refusing to turn $currentMethod into GET');
           }
           if (!keepsMethod && currentMethod != 'HEAD') currentMethod = 'GET';
           current = next;

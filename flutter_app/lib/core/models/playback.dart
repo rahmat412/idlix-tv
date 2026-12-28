@@ -41,6 +41,8 @@ class ClaimResponse {
     this.viewerTier = 'guest',
     this.maxHeight = 720,
     this.remainingMs = 0,
+    this.progressToken = '',
+    this.playbackSessionId = '',
   });
   factory ClaimResponse.fromJson(Json j) => ClaimResponse(
     kind: asString(j['kind']),
@@ -52,8 +54,13 @@ class ClaimResponse {
     viewerTier: asString(j['viewerTier'], 'guest'),
     maxHeight: asInt(j['maxHeight'], 720),
     remainingMs: asInt(j['remainingMs']),
+    progressToken: asString(j['progressToken']),
+    playbackSessionId: asString(j['playbackSessionId']),
   );
   final String kind, claim, redeemUrl, videoId, title, viewerTier;
+
+  /// Needed to save progress to the account; empty for guests.
+  final String progressToken, playbackSessionId;
   final int durationSec, maxHeight, remainingMs;
 }
 
@@ -130,6 +137,8 @@ class ResolvedPlayback {
     this.viewerTier = 'guest',
     this.maxHeight = 720,
     this.issuedAt,
+    this.progressToken = '',
+    this.playbackSessionId = '',
   });
   factory ResolvedPlayback.fromJson(Json j) => ResolvedPlayback(
     title: asString(j['title']),
@@ -143,10 +152,13 @@ class ResolvedPlayback {
   );
   ResolvedPlayback _copy({
     String? url, List<SubtitleTrack>? subs, DateTime? issuedAt,
+    String? progressToken, String? playbackSessionId,
   }) => ResolvedPlayback(
     title: title, hlsMasterUrl: url ?? hlsMasterUrl, subtitles: subs ?? subtitles,
     durationSec: durationSec, videoId: videoId, viewerTier: viewerTier,
     maxHeight: maxHeight, issuedAt: issuedAt ?? this.issuedAt,
+    progressToken: progressToken ?? this.progressToken,
+    playbackSessionId: playbackSessionId ?? this.playbackSessionId,
   );
   ResolvedPlayback withSubtitles(List<SubtitleTrack> subs) => _copy(subs: subs);
 
@@ -154,9 +166,19 @@ class ResolvedPlayback {
   ResolvedPlayback withAddress(String url, DateTime issuedAt) =>
       _copy(url: url, issuedAt: issuedAt);
 
+  /// The same video under the address of [fresh]; progress is saved with the
+  /// newer token from then on.
+  ResolvedPlayback renewedBy(ResolvedPlayback fresh, DateTime issuedAt) => _copy(
+    url: fresh.hlsMasterUrl, issuedAt: issuedAt,
+    progressToken: fresh.progressToken, playbackSessionId: fresh.playbackSessionId,
+  );
+
   final String title, hlsMasterUrl, videoId, viewerTier;
   final List<SubtitleTrack> subtitles;
   final int durationSec, maxHeight;
+
+  /// Allow saving progress to the account; empty when that is not possible.
+  final String progressToken, playbackSessionId;
 
   /// When the CDN address was handed out. It is refused [addressLifetime] later.
   final DateTime? issuedAt;

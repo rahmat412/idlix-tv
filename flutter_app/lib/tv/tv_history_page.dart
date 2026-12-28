@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
@@ -10,13 +11,21 @@ class TvHistoryPage extends StatelessWidget {
   const TvHistoryPage({super.key, required this.onExplore});
   final VoidCallback onExplore;
 
+  static Future<void> _explainFailure(BuildContext context, Future<bool> change) async {
+    if (await change || !context.mounted) return;
+    final s = S.current;
+    await showTvDialog<void>(context,
+      title: s.historyNotChangedTitle, message: s.historyNotChanged,
+      actions: [(s.back, null)]);
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: WatchHistoryStore.instance,
     builder: (context, _) {
       final s = S.current;
-      final store = WatchHistoryStore.instance;
-      final items = store.unfinished;
+      final sync = WatchHistorySync.instance;
+      final items = WatchHistoryStore.instance.unfinished;
       if (items.isEmpty) {
         return Center(
           child: Column(mainAxisSize: MainAxisSize.min, spacing: 14, children: [
@@ -45,9 +54,11 @@ class TvHistoryPage extends StatelessWidget {
               label: s.clearAll, icon: Icons.delete_sweep,
               onPressed: () async {
                 final yes = await showTvDialog<bool>(context,
-                  title: s.clearHistoryTitle, message: s.clearHistoryMessage,
+                  title: s.clearHistoryTitle,
+                  message: sync.isActive ? s.clearAccountHistoryMessage : s.clearHistoryMessage,
                   actions: [(s.clearAll, true), (s.cancel, false)]);
-                if (yes == true) store.clear();
+                if (yes != true || !context.mounted) return;
+                await _explainFailure(context, sync.clear());
               }),
           ]),
           Wrap(spacing: 18, runSpacing: 22, children: [
@@ -65,7 +76,7 @@ class TvHistoryPage extends StatelessWidget {
                       onPressed: () => openTvPlayer(context, historyTarget(i))),
                     TvButton(
                       label: s.delete, icon: Icons.delete, compact: true,
-                      onPressed: () => store.remove(i.contentId)),
+                      onPressed: () => _explainFailure(context, sync.remove(i))),
                   ]),
                 ]),
           ]),

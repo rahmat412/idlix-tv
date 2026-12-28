@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/update/update_manager.dart';
 import '../features/feed_rows.dart';
@@ -77,6 +78,7 @@ class _TvShellState extends State<TvShell> {
       _tab = t;
       _visited.add(t);
     });
+    if (t == TvTab.home || t == TvTab.history) WatchHistorySync.instance.refresh();
     _nodes[t]!.requestFocus();
   }
 
