@@ -164,7 +164,9 @@ class TvCard extends StatelessWidget {
   const TvCard({
     super.key, required this.child, required this.onPressed, this.width, this.height,
     this.autofocus = false, this.focusNode, this.color = AppColors.tvCard, this.selected = false,
+    this.onKeyEvent,
   });
+  final FocusOnKeyEventCallback? onKeyEvent;
   final Widget child;
   final VoidCallback onPressed;
   final double? width, height;
@@ -175,6 +177,7 @@ class TvCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TvFocusable(
     onPressed: onPressed,
+    onKeyEvent: onKeyEvent,
     autofocus: autofocus,
     focusNode: focusNode,
     selected: selected ? true : null,

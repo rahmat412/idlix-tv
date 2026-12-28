@@ -18,6 +18,7 @@ import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_store.dart';
 import '../l10n/strings.dart';
+import 'episode_browser.dart';
 
 /// Something the viewer asked to play.
 class PlaybackTarget {
@@ -126,12 +127,13 @@ class PlaybackSources {
 /// Resolves what to play and tracks its subtitles and next episode. The
 /// player engine watches [stream] and does the actual playback.
 class PlaybackSession extends ChangeNotifier {
-  PlaybackSession({PlaybackSources? sources}) : _sources = sources ?? PlaybackSources() {
+  PlaybackSession({PlaybackSources? sources}) : sources = sources ?? PlaybackSources() {
     subdl = SubdlSearch._(this);
   }
 
-  final PlaybackSources _sources;
+  final PlaybackSources sources;
   late final SubdlSearch subdl;
+  late final episodes = EpisodeBrowser(this);
 
   PlaybackTarget? target;
   bool loading = false;
@@ -226,7 +228,7 @@ class PlaybackSession extends ChangeNotifier {
       return;
     }
     try {
-      final resolved = await _sources.resolve(
+      final resolved = await sources.resolve(
         t,
         (seconds) {
           if (cancel.isCancelled) return;
@@ -301,7 +303,7 @@ class PlaybackSession extends ChangeNotifier {
     await null; // [renewing] has to be set before a check is asked for.
     IdlixRepository.clearPlaybackCache();
     try {
-      final fresh = await _sources.resolve(t, (_) {}, (c) => _verify(c, cancel), cancel);
+      final fresh = await sources.resolve(t, (_) {}, (c) => _verify(c, cancel), cancel);
       final current = stream;
       if (cancel.isCancelled || current == null || fresh.hlsMasterUrl.isBlank) return null;
       stream = current.renewedBy(fresh, fresh.issuedAt ?? now());
@@ -356,7 +358,7 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> _resolveNext(PlaybackTarget t, CancelToken cancel) async {
     NextEpisode? found;
     try {
-      found = await findNextEpisode(_sources, t);
+      found = await findNextEpisode(sources, t);
     } catch (e) {
       debugPrint('Next episode lookup failed: $e');
     }
@@ -407,6 +409,7 @@ class PlaybackSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _abort();
+    episodes.dispose();
     super.dispose();
   }
 }
@@ -468,13 +471,7 @@ Future<NextEpisode?> findNextEpisode(PlaybackSources sources, PlaybackTarget t) 
 }
 
 NextEpisode? _nextOffline(PlaybackTarget t) {
-  final episodes = [
-    for (final d in DownloadStore.instance.bySlug(t.slug!))
-      if (d.contentType == 'episode' && d.isPlayableOffline) d,
-  ]..sort((a, b) {
-      final s = (a.seasonNumber ?? 0).compareTo(b.seasonNumber ?? 0);
-      return s != 0 ? s : (a.episodeNumber ?? 0).compareTo(b.episodeNumber ?? 0);
-    });
+  final episodes = DownloadStore.instance.playableEpisodes(t.slug!);
   final i = episodes.indexWhere((d) => d.contentId == t.contentId);
   if (i < 0 || i + 1 >= episodes.length) return null;
   final n = episodes[i + 1];
@@ -582,7 +579,7 @@ class SubdlSearch {
     results = const [];
     candidates = const [];
     _session.notifyListeners();
-    final r = await _session._sources.searchSubdl(query);
+    final r = await _session.sources.searchSubdl(query);
     if (generation != _generation) return false;
     searching = false;
     switch (r) {
@@ -602,7 +599,7 @@ class SubdlSearch {
     final generation = _generation;
     downloading = true;
     _session.notifyListeners();
-    final track = await _session._sources.downloadSubdl(sub);
+    final track = await _session.sources.downloadSubdl(sub);
     if (generation != _generation) return false;
     downloading = false;
     if (track == null) {

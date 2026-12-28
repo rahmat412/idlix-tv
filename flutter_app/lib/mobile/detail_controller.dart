@@ -377,13 +377,10 @@ class DetailController extends ChangeNotifier {
 
   SeriesDetail? _offlineSeries(
     String slug, WatchHistoryItem? h, List<DownloadItem> downloads) {
-    final local = [
-      for (final d in downloads)
-        if (d.contentType == 'episode' && d.isPlayableOffline) d,
-    ];
+    final local = DownloadStore.instance.playableEpisodes(slug);
     if (local.isNotEmpty) {
       final first = local.first;
-      final numbers = {for (final d in local) d.seasonNumber ?? 1}.toList()..sort();
+      final numbers = {for (final d in local) d.seasonNumber ?? 1};
       return SeriesDetail(
         id: slug, slug: slug,
         title: first.seriesTitle ?? first.title.split(' - ').first,
@@ -415,10 +412,9 @@ class DetailController extends ChangeNotifier {
     final online = r?.season?.episodes ?? const <Episode>[];
     if (online.isNotEmpty) return online;
     return [
-      for (final d in DownloadStore.instance.bySlug(detail.slug))
-        if (d.contentType == 'episode' && (d.seasonNumber ?? 1) == number && d.isPlayableOffline)
-          d.toEpisode(),
-    ]..sort((a, b) => a.episodeNumber.compareTo(b.episodeNumber));
+      for (final d in DownloadStore.instance.playableEpisodes(detail.slug))
+        if ((d.seasonNumber ?? 1) == number) d.toEpisode(),
+    ];
   }
 
   Future<void> selectSeason(int number) async {
@@ -524,8 +520,6 @@ class DetailController extends ChangeNotifier {
 
   int get _index => episodes.indexWhere((e) => e.id == selected?.id);
   Episode? get previousEpisode => _index > 0 ? episodes[_index - 1] : null;
-  List<Episode> get upcoming =>
-      _index < 0 ? const [] : episodes.sublist(_index + 1);
 
   // Downloads --------------------------------------------------------------
 

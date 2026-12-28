@@ -427,7 +427,6 @@ class S {
   String get doubleTapInterval => _t('Double-tap seek step', 'Langkah lompat ketuk ganda');
   String doubleTapSeconds(int a1) => _t('$a1 seconds', '$a1 detik');
   String seekPreview(Object a1) => _t('Seek to $a1', 'Lompat ke $a1');
-  String get upNext => _t('Up next', 'Berikutnya');
   String get videoInfo => _t('Video info', 'Info video');
   String get videoInfoResolution => _t('Resolution', 'Resolusi');
   String get videoInfoCodec => _t('Codec', 'Codec');
