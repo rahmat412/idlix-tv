@@ -3,7 +3,7 @@ import 'home_feed.dart';
 
 final _s = S.current;
 
-/// Same queries as the Kotlin apps: no sort is the backend's own "popular".
+/// No sort is the backend's own "popular".
 List<FeedRow> mobileHomeRows() => [
   FeedRow(_s.trendingNow, false, sort: 'popularity'),
   FeedRow(_s.popularSeries, true, sort: 'popularity'),

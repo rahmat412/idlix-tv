@@ -92,6 +92,9 @@ class ApiClient {
       } else if (Platform.isIOS) {
         final i = await info.iosInfo;
         _deviceProps = 'Apple|${i.utsname.machine}|${i.model}';
+      } else if (Platform.isMacOS) {
+        final m = await info.macOsInfo;
+        _deviceProps = 'Apple|${m.model}|${m.arch}';
       }
     } catch (_) {}
   }

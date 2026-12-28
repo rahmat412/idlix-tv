@@ -11,11 +11,13 @@ import '../l10n/strings.dart';
 import '../platform/native_bridge.dart';
 import '../playback/playback_session.dart';
 import '../playback/player_engine.dart';
+import '../playback/tv_sender.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/subtitle_overlay.dart';
 import '../ui/verification_overlay.dart';
 import 'player_sheets.dart';
+import 'send_to_tv_sheet.dart';
 import 'subtitle_sheet.dart';
 
 enum AspectMode {
@@ -484,6 +486,10 @@ class _MobilePlayerViewState extends State<MobilePlayerView> {
                     style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
               ]),
             ),
+            _icon(Icons.connected_tv, s.sendToTv,
+              TvSender.canSend(_session.stream?.hlsMasterUrl)
+                  ? () => _open(() => showSendToTv(context, _engine, title: _session.target?.title ?? widget.title))
+                  : null),
             _icon(Icons.closed_caption, s.audioAndSubtitles,
               () => _open(() => showSubtitleSheet(context, _session, widget.onEditPosition)),
               color: _session.activeSubtitle != null ? AppColors.red : null),
@@ -569,9 +575,14 @@ class _MobilePlayerViewState extends State<MobilePlayerView> {
             ),
             Row(children: [
               const SizedBox(width: 8),
-              Text('${formatClock(shown)} / ${formatClock(duration)}',
-                style: const TextStyle(fontSize: 11)),
-              const Spacer(),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('${formatClock(shown)} / ${formatClock(duration)}',
+                    style: const TextStyle(fontSize: 11)),
+                ),
+              ),
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.white,

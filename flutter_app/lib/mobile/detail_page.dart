@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -77,7 +78,20 @@ class _DetailPageState extends State<DetailPage> {
       // The position editor handles its own back press.
       if (!popped && !_editingPosition) _setFullscreen(false);
     },
-    child: Scaffold(
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): _engine.togglePlay,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _engine.seekBy(-10000),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _engine.seekBy(10000),
+        const SingleActivator(LogicalKeyboardKey.keyF): () => _setFullscreen(!_fullscreen),
+        if (_fullscreen && !_editingPosition)
+          const SingleActivator(LogicalKeyboardKey.escape): () => _setFullscreen(false),
+      },
+      child: Focus(autofocus: true, child: _page()),
+    ),
+  );
+
+  Widget _page() => Scaffold(
       body: ListenableBuilder(
         listenable: Listenable.merge([_c, _c.session]),
         builder: (context, _) {
@@ -95,13 +109,17 @@ class _DetailPageState extends State<DetailPage> {
               color: Colors.black,
               child: SafeArea(
                 bottom: false,
-                child: AspectRatio(aspectRatio: 16 / 9, child: player)),
+                // Leaves room for the details on a wide window.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+                  child: Center(
+                    heightFactor: 1,
+                    child: AspectRatio(aspectRatio: 16 / 9, child: player)))),
             ),
             Expanded(child: _body()),
           ]);
         },
       ),
-    ),
   );
 
   Widget _player() {

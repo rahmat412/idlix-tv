@@ -31,6 +31,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   video_player_platform_interface: ^6.9.0
 flutter:
+  config:
+    enable-macos-desktop: true
   uses-material-design: true
   assets:
     - assets/logo.png

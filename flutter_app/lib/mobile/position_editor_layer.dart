@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,13 +144,17 @@ class _PositionEditorPageState extends State<PositionEditorPage> {
   );
 }
 
+const _window = MethodChannel('idlix/window');
+
 void enterFullscreen() {
+  if (Platform.isMacOS) return unawaited(_window.invokeMethod('setFullscreen', true));
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setPreferredOrientations(
     const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
 }
 
 void exitFullscreen() {
+  if (Platform.isMacOS) return unawaited(_window.invokeMethod('setFullscreen', false));
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
 }

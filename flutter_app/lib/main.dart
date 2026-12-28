@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +51,14 @@ Future<void> main() async {
   unawaited(UpdateManager.instance.checkOnStartup(AppInfo.platform, AppInfo.version));
 }
 
+/// Lets a mouse drag the poster rows too, for wheels that only scroll up and down.
+class _Scrolling extends MaterialScrollBehavior {
+  const _Scrolling();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {...super.dragDevices, PointerDeviceKind.mouse};
+}
+
 class IdlixApp extends StatelessWidget {
   const IdlixApp({super.key});
 
@@ -58,5 +67,6 @@ class IdlixApp extends StatelessWidget {
     title: AppInfo.isTv ? S.current.appNameTv : S.current.appName,
     debugShowCheckedModeBanner: false,
     theme: buildTheme(tv: AppInfo.isTv),
+    scrollBehavior: const _Scrolling(),
     home: AppInfo.isTv ? const TvShell() : const MobileShell());
 }

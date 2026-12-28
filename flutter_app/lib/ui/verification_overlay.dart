@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -29,13 +30,14 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
     super.initState();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF1A1A1A))
       ..addJavaScriptChannel('IdlixTurnstile', onMessageReceived: _onMessage)
       ..setNavigationDelegate(NavigationDelegate(
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? false) _fail('webview_error_${e.errorCode}');
         },
       ));
+    // Not available on macOS; the page paints the same colour itself.
+    if (!Platform.isMacOS) _web.setBackgroundColor(const Color(0xFF1A1A1A));
     _load();
   }
 

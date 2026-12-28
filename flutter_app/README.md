@@ -1,14 +1,15 @@
 # IDLIX (Flutter)
 
-Flutter port of the two native Android apps in this repository, built from one
-codebase:
+The IDLIX app for every platform, built from one codebase:
 
-| Flavor   | Replaces      | Application ID      | Interface            |
-|----------|---------------|---------------------|----------------------|
-| `mobile` | `:app-mobile` | `com.idlix.mobile` | touch                |
-| `tv`     | `:app-tv`     | `com.idlix.tv`     | remote control / TV  |
+| Flavor / platform | Application ID     | Interface                   |
+|-------------------|--------------------|-----------------------------|
+| `mobile`          | `com.idlix.mobile` | touch                       |
+| `tv`              | `com.idlix.tv`     | remote control / TV         |
+| macOS             | `com.idlix.macos`  | touch, mouse and keyboard   |
+| iOS               | `com.idlix.idlix`  | touch                       |
 
-Debug builds add `.debug` to the ID.
+Android debug builds add `.debug` to the ID.
 
 ## Commands
 
@@ -20,11 +21,13 @@ flutter test
 flutter run --flavor mobile
 flutter run --flavor tv
 
-flutter build apk --release --flavor mobile --split-per-abi
-flutter build apk --release --flavor tv --split-per-abi
+flutter run -d macos
+
+tools/release.sh            # every release file, into dist/
+tools/release.sh macos tv   # only some of them
 ```
 
-iOS has no flavors; it runs the mobile interface, or the TV one with
+iOS and macOS have no flavors; they run the mobile interface, or the TV one with
 `--dart-define=APP_FORM=tv` (handy for trying it without a TV).
 
 ## Build settings
@@ -38,10 +41,9 @@ Pass these with `--dart-define=NAME=value`; defaults are in `lib/core/config.dar
 | `RELEASES_INI_URL` | Where the in-app updater looks (Android)   |
 | `APP_FORM`         | `mobile` or `tv`, overrides the flavor     |
 
-Release signing uses the same properties as the native apps, from
-`local.properties` in the repository root (`storeFile`, `storePassword`,
-`keyAlias`, `keyPassword`). Without them the APK is signed with the debug key and
-must not be published.
+Release signing reads `storeFile`, `storePassword`, `keyAlias` and `keyPassword`
+from `local.properties` in the repository root. Without them the APK is signed with
+the debug key and must not be published.
 
 ## Layout
 

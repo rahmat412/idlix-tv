@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Same signing properties as the native apps: the repository's local.properties.
+// Signing properties come from local.properties in the repository root.
 val signing = Properties().apply {
     val file = rootProject.file("../../local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -28,7 +28,7 @@ android {
         targetSdk = flutter.targetSdkVersion
     }
 
-    // Application ids match the native apps so updates install in place.
+    // Application ids match the published apps so updates install in place.
     flavorDimensions += "device"
     productFlavors {
         create("mobile") {
