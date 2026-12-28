@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../models/catalog.dart';
+import '../models/comment.dart';
 import '../models/playback.dart';
 import '../net/api_client.dart';
 import '../config.dart';
@@ -128,6 +129,31 @@ class IdlixRepository {
   /// Everything one person made or acts in.
   Future<MediaPage> person(int id, {required bool madeFirst}) async =>
       MediaPage.fromPerson(await _getJson('/api/person/$id'), madeFirst: madeFirst);
+
+  Future<TitleCounts> counts(String id, {required bool series}) async =>
+      TitleCounts.fromJson(await _getJson('/api/watchlist/counts', {
+        'contentType': series ? 'tv_series' : 'movie', 'contentId': id,
+      }));
+
+  /// The most watched titles in Indonesia today, by id.
+  Future<Map<String, int>> ranks({required bool series}) async => Map.fromEntries(asList(
+    (await _getJson('/api/trending/ranks'))[series ? 'tv_series' : 'movie'],
+    (r) => MapEntry(asString(r['id']), asInt(r['rank']))));
+
+  /// [after] only works together with the [limit] it was given for.
+  Future<CommentPage> comments({
+    required String type, required String id, required String sort,
+    required bool reviewsOnly, required int limit, String? after,
+  }) async => CommentPage.fromJson(await _getJson('/api/comments', {
+    'targetType': type, 'targetId': id, 'sort': sort,
+    'filter': reviewsOnly ? 'reviews' : 'all', 'limit': limit, 'cursor': after,
+  }));
+
+  /// The replies to a comment, oldest first, without those already known.
+  Future<List<Comment>> replies(String id, {required List<String> except}) async => asList(
+    (await _getJson('/api/comments/$id/replies', {
+      'limit': 50, 'order': 'time', 'exclude': except.isEmpty ? null : except.join(','),
+    }))['replies'], Comment.fromJson);
 
   Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) => _orNull(
     () async => EpisodeResponse.fromJson(

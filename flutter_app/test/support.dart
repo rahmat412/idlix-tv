@@ -1,5 +1,6 @@
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/auth.dart';
+import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/repository/idlix_repository.dart';
 import 'package:idlix/core/repository/my_list.dart';
 import 'package:idlix/core/store/auth_session_store.dart';
@@ -127,7 +128,8 @@ class SeriesRepository implements IdlixRepository {
 
   static List<Episode> _episodes(int season) => [
     for (var i = 1; i <= perSeason; i++)
-      Episode(id: 's${season}e$i', episodeNumber: i, name: 'Part $i', runtime: 40),
+      Episode(id: 's${season}e$i', episodeNumber: i, name: 'Part $i', runtime: 40,
+        airDate: '2026-12-0$i', voteAverage: '8.0'),
   ];
 
   @override
@@ -136,6 +138,7 @@ class SeriesRepository implements IdlixRepository {
     genres: const [Genre(name: 'Drama', slug: 'drama'), Genre(name: 'Old')],
     cast: const [CastMember(name: 'Cleo', character: 'Queen', personId: 9), CastMember(name: 'Dan')],
     trailerUrl: 'https://www.youtube.com/watch?v=abc', numberOfSeasons: 2,
+    country: 'KR', language: 'ko', status: 'Returning Series', firstAirDate: '2026-12-01',
     overview: 'A long story. ' * 30,
     seasons: const [Season(seasonNumber: 2), Season()],
     defaultSeason: Season(episodes: _episodes(1)));
@@ -157,6 +160,41 @@ class SeriesRepository implements IdlixRepository {
   @override
   Future<List<MediaItem>> related(String slug, {required bool series}) async =>
       titles('Like', 12, type: 'tv_series');
+
+  @override
+  Future<TitleCounts> counts(String id, {required bool series}) async =>
+      const TitleCounts(saved: 2600, favourites: 12);
+
+  @override
+  Future<Map<String, int>> ranks({required bool series}) async => {'x': 3};
+
+  /// Two pages for the series, one for an episode, and no reviews.
+  @override
+  Future<CommentPage> comments({
+    required String type, required String id, required String sort,
+    required bool reviewsOnly, required int limit, String? after,
+  }) async {
+    if (reviewsOnly) return const CommentPage(total: 7);
+    final about = type == 'episode' ? id : after == null ? 'show' : 'more';
+    return CommentPage(
+      total: 7, averageRating: 9.1, ratingCount: 2,
+      next: type == 'episode' || after != null ? null : 'next',
+      comments: [
+        Comment(
+          id: '$about-1', text: 'About $about, $sort', author: 'Eve', likes: 4, rating: 9,
+          createdAt: DateTime.now(), replyCount: 3, replies: const [
+            Comment(id: 'r1', text: 'Reply 1', author: 'Finn', role: 'moderator'),
+          ]),
+        Comment(id: '$about-2', text: 'Long words. ' * 60, author: 'Gus'),
+      ]);
+  }
+
+  @override
+  Future<List<Comment>> replies(String id, {required List<String> except}) async => const [
+    Comment(id: 'r1', text: 'Reply 1', author: 'Finn'),
+    Comment(id: 'r2', text: 'Reply 2', author: 'Eve'),
+    Comment(id: 'r3', text: 'Reply 3', author: 'Hal', replyTo: 'Eve'),
+  ];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

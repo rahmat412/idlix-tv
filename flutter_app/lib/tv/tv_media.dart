@@ -195,7 +195,7 @@ class TvHero extends StatelessWidget {
       Positioned(
         left: 24, bottom: 20, width: 560,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-          TitleLogo(item, width: 320, height: 110, fontSize: 28),
+          TitleLogo(item.title, item.logoUrl, width: 320, height: 110, fontSize: 28),
           Row(spacing: 10, children: [
             if (item.rating != 'N/A') ...[
               const Icon(Icons.star, size: 15, color: AppColors.gold),

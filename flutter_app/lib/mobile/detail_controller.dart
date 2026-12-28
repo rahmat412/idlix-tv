@@ -11,6 +11,7 @@ import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_manager.dart';
 import '../downloads/download_store.dart';
+import '../features/comments_feed.dart';
 import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../playback/playback_session.dart';
@@ -69,6 +70,12 @@ class DetailController extends ChangeNotifier {
   /// The season of [selected]; [season] is the one being looked at.
   int selectedSeason = 1;
   List<MediaItem> related = const [];
+  TitleCounts counts = const TitleCounts();
+
+  /// Its place among today's most watched, when it is one of them.
+  int? rank;
+  bool newestFirst = false;
+  late final comments = CommentsFeed(_repo);
   int _episodesRequest = 0;
   bool _disposed = false;
 
@@ -100,6 +107,55 @@ class DetailController extends ChangeNotifier {
     null => null,
     final id => Listing(person.name, (_) => _repo.person(id, madeFirst: maker)),
   };
+
+  String get logoUrl => series?.logoUrl ?? movie?.logoUrl ?? '';
+  String? get country => (series?.country ?? movie?.country).orNull;
+  String? get language => (series?.language ?? movie?.language).orNull;
+
+  String? get quality => movie?.quality.orNull?.toUpperCase();
+  String? get rating => switch (formatRating(series?.voteAverage ?? movie?.voteAverage)) {
+    'N/A' || '0.0' => null,
+    final rating => rating,
+  };
+
+  /// Year, length and origin, as far as they are known.
+  List<String> get facts {
+    final s = S.current, minutes = movie?.runtime ?? 0;
+    final year = (series?.firstAirDate ?? movie?.releaseDate)?.split('-').first;
+    return [
+      ?year.orNull,
+      if (minutes > 0) s.minutes(minutes),
+      if (series case final d?) s.seasonCount(d.numberOfSeasons),
+      if (country case final code?) s.country(code),
+      ?language?.toUpperCase(),
+    ];
+  }
+
+  /// Whether more episodes of a series are to come.
+  String? get status => switch (series?.status) {
+    'Returning Series' || 'In Production' => S.current.ongoing,
+    'Ended' => S.current.ended,
+    'Canceled' => S.current.canceled,
+    _ => null,
+  };
+
+  /// [episodes] in the order the viewer wants to see them.
+  List<Episode> get listedEpisodes => newestFirst ? episodes.reversed.toList() : episodes;
+
+  void toggleOrder() {
+    newestFirst = !newestFirst;
+    notifyListeners();
+  }
+
+  /// The whole title first, then the episode that is chosen.
+  List<CommentTarget> get commentTargets {
+    final m = movie, d = series, e = selected;
+    return [
+      if (m != null) (type: 'movie', id: m.id, label: m.title),
+      if (d != null) (type: 'tv_series', id: d.id, label: S.current.wholeSeries),
+      if (d != null && e != null) (type: 'episode', id: e.id, label: selectedLabel!),
+    ];
+  }
 
   /// "S1E9", or null for a film.
   String? get selectedLabel =>
@@ -133,13 +189,16 @@ class DetailController extends ChangeNotifier {
 
   @override
   void notifyListeners() {
-    if (!_disposed) super.notifyListeners();
+    if (_disposed) return;
+    if (!loading) comments.follow(commentTargets);
+    super.notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
     session.removeListener(_followSession);
+    comments.dispose();
     super.dispose();
   }
 
@@ -183,7 +242,25 @@ class DetailController extends ChangeNotifier {
     loading = false;
     notifyListeners();
     if (args.autoPlay && !started && error == null) playCurrent();
-    if (error == null) unawaited(_loadRelated());
+    if (error != null) return;
+    unawaited(_loadRelated());
+    unawaited(_loadStanding());
+  }
+
+  Future<void> _loadStanding() async {
+    final id = series?.id ?? movie!.id;
+    Future<void> add(Future<void> Function() load) async {
+      try {
+        await load();
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Numbers not loaded: ${e.runtimeType}');
+      }
+    }
+    await Future.wait([
+      add(() async => counts = await _repo.counts(id, series: isSeries)),
+      add(() async => rank = (await _repo.ranks(series: isSeries))[id]),
+    ]);
   }
 
   Future<void> _loadRelated() async {

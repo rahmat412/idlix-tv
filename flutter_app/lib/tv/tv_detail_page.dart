@@ -9,9 +9,13 @@ import '../mobile/detail_controller.dart';
 import '../mobile/media_widgets.dart' show Spinner;
 import '../playback/playback_session.dart';
 import '../ui/app_colors.dart';
+import '../ui/comment_view.dart';
 import '../ui/net_image.dart';
+import '../ui/title_logo.dart';
+import '../ui/title_standing.dart';
 import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
+import 'tv_comments_page.dart';
 import 'tv_listing_page.dart';
 import 'tv_media.dart';
 import 'tv_widgets.dart';
@@ -68,7 +72,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: TvLineTraversal(child: ListenableBuilder(
-      listenable: Listenable.merge([_c, WatchHistoryStore.instance]),
+      listenable: Listenable.merge([_c, _c.comments, WatchHistoryStore.instance]),
       builder: (context, _) {
         final s = S.current;
         if (_c.loading) return const TvLoading();
@@ -94,19 +98,18 @@ class _TvDetailPageState extends State<TvDetailPage> {
               TvRow(title: s.moreLikeThis, height: 212, children: [
                 for (final m in _c.related) TvPosterCard(m, key: ValueKey(m.id)),
               ]),
+            ..._comments(s),
           ]);
       })));
 
   Widget _header(S s) {
     final m = _c.movie, d = _c.series;
-    final vote = formatRating(m?.voteAverage ?? d?.voteAverage);
-    final date = m?.releaseDate ?? d?.firstAirDate;
     final overview = m?.overview ?? d?.overview;
     final canPlay = !_c.isSeries || _c.selected != null;
     final entry = _c.listEntry;
     const muted = TextStyle(fontSize: 12, color: AppColors.textMuted);
     return SizedBox(
-      height: 380,
+      height: 430,
       child: Stack(fit: StackFit.expand, children: [
         NetImage((m?.backdropUrl ?? d?.backdropUrl).orNull ?? m?.posterUrl ?? d?.posterUrl,
           alignment: Alignment.topCenter),
@@ -118,19 +121,24 @@ class _TvDetailPageState extends State<TvDetailPage> {
         Positioned(
           left: 28, right: 28, bottom: 12,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-            Text(_c.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
+            TitleLogo(_c.title, _c.logoUrl, width: 320, height: 84, fontSize: 32),
             if (_c.tagline case final tagline?)
               Text(tagline, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: muted.copyWith(fontStyle: FontStyle.italic)),
             Row(spacing: 12, children: [
-              if (vote != 'N/A') ...[
+              if (_c.rating case final rating?) ...[
                 const Icon(Icons.star, size: 15, color: AppColors.gold),
-                Text('$vote / 10', style: const TextStyle(fontSize: 12)),
+                Text('$rating / 10', style: const TextStyle(fontSize: 12)),
               ],
-              if (date.isNotBlank) Text(date!.split('-').first, style: muted),
-              for (final g in _c.genres.take(5)) _link(g.name, _c.ofGenre(g)),
+              for (final fact in [..._c.facts, ?_c.quality]) Text(fact, style: muted),
+              if (_c.status case final status?)
+                Text(status, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
             ]),
+            if (TitleStanding.hasAny(_c)) TitleStanding(_c),
+            if (_c.genres.isNotEmpty)
+              Row(spacing: 8, children: [
+                for (final g in _c.genres.take(5)) _link(g.name, _c.ofGenre(g)),
+              ]),
             if (overview.isNotBlank)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
@@ -159,6 +167,36 @@ class _TvDetailPageState extends State<TvDetailPage> {
       ]));
   }
 
+  List<Widget> _comments(S s) {
+    final feed = _c.comments;
+    if (feed.failed && feed.comments.isEmpty) {
+      return [
+        TvRow(title: s.commentsNotLoaded, height: 60, children: [
+          TvButton(label: s.retry, icon: Icons.refresh, onPressed: feed.refresh),
+        ]),
+      ];
+    }
+    if (feed.comments.isEmpty) return const [];
+    return [
+      TvRow(title: commentsTitle(feed), height: 148, children: [
+        for (final c in feed.comments.take(8))
+          TvCard(
+            key: ValueKey(c.id),
+            width: 300, height: 140,
+            onPressed: () => _openComments(c.id),
+            child: Padding(
+              padding: const EdgeInsets.all(12), child: CommentView(c, lines: 3))),
+        TvButton(
+          label: s.allComments, icon: Icons.arrow_forward,
+          onPressed: () => _openComments(feed.comments.first.id)),
+      ]),
+    ];
+  }
+
+  void _openComments(String startAt) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(builder: (_) => TvCommentsPage(
+      _c.comments, targets: _c.commentTargets, startAt: startAt)));
+
   List<Widget> _episodes(S s) => [
     TvRow(title: s.selectSeasonEpisode, height: 52, children: [
       for (final season in _c.series!.seasons)
@@ -167,6 +205,10 @@ class _TvDetailPageState extends State<TvDetailPage> {
           label: season.label,
           selected: season.seasonNumber == _c.season,
           onPressed: () => _c.selectSeason(season.seasonNumber)),
+      if (_c.episodes.length > 1)
+        TvButton(
+          label: _c.newestFirst ? s.oldestFirst : s.newestFirst,
+          icon: Icons.swap_vert, style: TvButtonStyle.ghost, onPressed: _c.toggleOrder),
     ]),
     const SizedBox(height: 10),
     SizedBox(
@@ -177,9 +219,9 @@ class _TvDetailPageState extends State<TvDetailPage> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                itemCount: _c.episodes.length,
+                itemCount: _c.listedEpisodes.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => _episodeCard(_c.episodes[i])))),
+                itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i])))),
   ];
 
   Widget _episodeCard(Episode e) => TvCard(
@@ -207,8 +249,10 @@ class _TvDetailPageState extends State<TvDetailPage> {
             Text('${e.episodeNumber}. ${e.name}', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
             Flexible(
-              child: Text(e.overview ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
+              child: Text(e.overview ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 9, color: AppColors.textMuted))),
+            Text(e.facts.join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 9, color: AppColors.textMuted)),
           ]))),
     ]));
 

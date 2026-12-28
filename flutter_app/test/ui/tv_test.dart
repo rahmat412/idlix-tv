@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idlix/tv/tv_comments_page.dart';
 import 'package:idlix/tv/tv_listing_page.dart';
+import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/player_appearance.dart';
 import 'package:idlix/core/repository/my_list.dart';
@@ -21,6 +23,7 @@ import 'package:idlix/tv/tv_settings_page.dart';
 import 'package:idlix/tv/tv_shell.dart';
 import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
+import 'package:idlix/ui/comment_view.dart';
 import 'package:idlix/ui/placeholders.dart';
 
 import '../fake_my_list_api.dart';
@@ -215,6 +218,64 @@ void main() {
     await _press(t, _up, 5);
     await t.pumpAndSettle();
     expect(find.text('${s.play} S2E2'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('detail: standing, order and all comments with the remote', (t) async {
+    const args = DetailArgs(contentType: 'series', slug: 'show');
+    final c = DetailController(args, repository: SeriesRepository());
+    await _pumpTv(t, TvDetailPage(args, controller: c));
+    await t.pumpAndSettle();
+    final s = S.current;
+    for (final fact in [s.country('KR'), s.ongoing, s.rankToday(3, series: true), '2.6K']) {
+      expect(find.text(fact), findsOneWidget, reason: fact);
+    }
+    await _press(t, _down);
+    await _press(t, _right, 4);
+    expect(_focused<TvButton>()?.label, s.newestFirst);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect((_focused<TvButton>()?.label, c.listedEpisodes.first.id), (s.oldestFirst, 's1e3'));
+
+    await _press(t, _down, 4);
+    await t.pumpAndSettle();
+    expect(find.text('${s.comments} • 7 • ★ 9.1/10'), findsOneWidget);
+    await _press(t, _left, 8);
+    await _press(t, _right);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    Comment? comment() => switch (FocusManager.instance.primaryFocus?.context) {
+      final BuildContext context => t.widgetList<CommentView>(find.descendant(
+        of: find.byElementPredicate((e) => e == context), matching: find.byType(CommentView)))
+          .firstOrNull?.comment,
+      null => null,
+    };
+    expect(comment()?.id, 'show-2');
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, s.moreReplies(2));
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text('@Eve Reply 3'), findsOneWidget);
+    await _press(t, _down, 6);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, s.moreComments);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text('About more, best'), findsOneWidget);
+    await _press(t, _up, 12);
+    await t.pumpAndSettle();
+    expect(find.byType(TvCommentsPage), findsOneWidget);
+    await _press(t, _left, 8);
+    expect(_focused<TvButton>()?.label, s.wholeSeries);
+    await _press(t, _right);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect((_focused<TvButton>()?.label, find.text('About s1e1, best').evaluate().length), ('S1E1', 1));
+    await _press(t, _right, 2);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(find.text(s.noReviews), findsOneWidget);
+    expect(c.comments.reviewsOnly, isFalse);
     expect(t.takeException(), isNull);
   });
 

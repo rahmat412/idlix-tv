@@ -97,4 +97,32 @@ void main() {
     expect(ids(madeFirst: true), ['own', 'show', 'old']);
     expect(MediaPage.fromPerson(json, madeFirst: false).items.first.isSeries, isTrue);
   });
+
+  test('a film shows its length, origin and quality, and no made-up quality', () async {
+    Future<DetailController> film(Map<String, Object?> json) async {
+      final c = DetailController(
+        const DetailArgs(contentType: 'movie', slug: 'film'), repository: _Film(json));
+      addTearDown(c.dispose);
+      await c.load();
+      return c;
+    }
+    final c = await film({
+      'id': 'f', 'title': 'Film', 'releaseDate': '2026-11-18', 'runtime': 159, 'country': 'US',
+      'originalLanguage': 'en', 'quality': 'web-dl', 'voteAverage': '7.6', 'logoPath': '/l.png',
+    });
+    expect(c.facts, ['2026', s.minutes(159), s.country('US'), 'EN']);
+    expect((c.rating, c.quality, c.status), ('7.6', 'WEB-DL', null));
+    expect(c.logoUrl, endsWith('/l.png'));
+    expect(c.commentTargets.single.type, 'movie');
+    final bare = await film({'id': 'g', 'title': 'Bare', 'voteAverage': '0'});
+    expect((bare.facts.length, bare.rating, bare.quality, bare.logoUrl), (0, null, null, ''));
+  });
+}
+
+class _Film extends FilmRepository {
+  _Film(this.json);
+  final Map<String, Object?> json;
+
+  @override
+  Future<MovieDetail?> movieDetail(String slug) async => MovieDetail.fromJson(json);
 }

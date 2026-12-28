@@ -1,4 +1,5 @@
 import '../core/util/locale_helper.dart';
+import 'countries.dart';
 
 /// App strings in English and Indonesian, following the device language.
 class S {
@@ -32,6 +33,60 @@ class S {
   String get trailerNotPlayable =>
       _t('This trailer cannot be played here.', 'Trailer ini tidak bisa diputar di sini.');
   String get openInYouTube => _t('Open in YouTube', 'Buka di YouTube');
+  String minutes(int a1) => _t('$a1 min', '$a1 mnt');
+  String country(String code) => switch (countryNames[code.toUpperCase()]) {
+    (final en, final id) => _t(en, id),
+    null => code,
+  };
+  String rankToday(int a1, {required bool series}) => series
+      ? _t('#$a1 Series in Indonesia today', 'Serial #$a1 di Indonesia hari ini')
+      : _t('#$a1 Movie in Indonesia today', 'Film #$a1 di Indonesia hari ini');
+  String savedCount(int a1) => _t('Saved by $a1 people', 'Disimpan $a1 orang');
+  String favouriteCount(int a1) => _t('Favourite of $a1 people', 'Favorit $a1 orang');
+  String shareCount(int a1) => _t('Shared $a1 times', 'Dibagikan $a1 kali');
+  String get ongoing => _t('Ongoing', 'Masih Tayang');
+  String get ended => _t('Ended', 'Tamat');
+  String get canceled => _t('Canceled', 'Dibatalkan');
+  String get newestFirst => _t('Newest first', 'Terbaru dulu');
+  String get oldestFirst => _t('Oldest first', 'Terlama dulu');
+
+  static const _months = [
+    ('Jan', 'Jan'), ('Feb', 'Feb'), ('Mar', 'Mar'), ('Apr', 'Apr'), ('May', 'Mei'),
+    ('Jun', 'Jun'), ('Jul', 'Jul'), ('Aug', 'Agu'), ('Sep', 'Sep'), ('Oct', 'Okt'),
+    ('Nov', 'Nov'), ('Dec', 'Des'),
+  ];
+  String date(DateTime d) {
+    final (en, id) = _months[d.month - 1];
+    return '${d.day} ${_t(en, id)} ${d.year}';
+  }
+
+  String ago(DateTime time, {DateTime? now}) {
+    final passed = (now ?? DateTime.now()).difference(time);
+    String count(int n, String en, String id) => _t('$n $en${n == 1 ? '' : 's'} ago', '$n $id lalu');
+    if (passed.inMinutes < 1) return _t('Just now', 'Baru saja');
+    if (passed.inHours < 1) return count(passed.inMinutes, 'minute', 'menit');
+    if (passed.inDays < 1) return count(passed.inHours, 'hour', 'jam');
+    return passed.inDays < 30 ? count(passed.inDays, 'day', 'hari') : date(time.toLocal());
+  }
+
+  String get comments => _t('Comments', 'Komentar');
+  String get reviews => _t('Reviews', 'Ulasan');
+  String get sortBest => _t('Best', 'Terbaik');
+  String get sortTop => _t('Top', 'Teratas');
+  String get sortLatest => _t('Latest', 'Terbaru');
+  String get wholeSeries => _t('Whole series', 'Seluruh serial');
+  String get noComments => _t('No comments yet.', 'Belum ada komentar.');
+  String get noReviews => _t('No reviews yet.', 'Belum ada ulasan.');
+  String get commentsNotLoaded =>
+      _t('Comments could not be loaded.', 'Komentar tidak bisa dimuat.');
+  String get commentRemoved => _t('This comment was removed.', 'Komentar ini dihapus.');
+  String get moreComments => _t('Show more comments', 'Tampilkan komentar lainnya');
+  String get allComments => _t('All comments', 'Semua komentar');
+  String moreReplies(int a1) =>
+      _t('View $a1 more ${a1 == 1 ? 'reply' : 'replies'}', 'Lihat $a1 balasan lagi');
+  String likes(int a1) => _t('$a1 ${a1 == 1 ? 'like' : 'likes'}', '$a1 suka');
+  String get admin => _t('Admin', 'Admin');
+  String get moderator => _t('Moderator', 'Moderator');
   String get director => _t('Director', 'Sutradara');
   String get createdBy => _t('Created by', 'Dibuat oleh');
   String get moreLikeThis => _t('More Like This', 'Lainnya Seperti Ini');

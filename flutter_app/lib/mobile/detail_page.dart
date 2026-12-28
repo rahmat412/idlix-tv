@@ -15,8 +15,12 @@ import '../l10n/strings.dart';
 import '../playback/player_engine.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/more_text.dart';
+import '../ui/title_logo.dart';
+import '../ui/title_standing.dart';
 import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
+import 'comments_section.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'listing_page.dart';
@@ -45,7 +49,6 @@ class _DetailPageState extends State<DetailPage> {
   final _playerKey = GlobalKey();
   bool _fullscreen = false;
   bool _editingPosition = false;
-  bool _overviewOpen = false;
 
   @override
   void initState() {
@@ -176,7 +179,9 @@ class _DetailPageState extends State<DetailPage> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverList.list(children: [
-            Text(_c.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TitleLogo(_c.title, _c.logoUrl, width: 260, height: 72, fontSize: 20)),
             if (_c.tagline case final tagline?)
               Text(tagline, style: const TextStyle(
                 fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textMuted)),
@@ -194,6 +199,7 @@ class _DetailPageState extends State<DetailPage> {
         if (_c.related.isNotEmpty)
           SliverToBoxAdapter(
             child: PosterRow(S.current.moreLikeThis, _c.related, onLeave: _engine.pause)),
+        CommentsSection(_c.comments, targets: _c.commentTargets),
         SliverToBoxAdapter(
           child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
       ]),
@@ -201,27 +207,21 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   Widget _meta() {
-    final m = _c.movie, d = _c.series;
-    final date = m?.releaseDate ?? d?.firstAirDate;
-    final year = date?.split('-').first;
-    final vote = formatRating(m?.voteAverage ?? d?.voteAverage);
     Widget chip(Widget child) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(4)),
       child: child);
-    const style = TextStyle(fontSize: 12, color: AppColors.textMuted);
+    const small = TextStyle(fontSize: 11, fontWeight: FontWeight.bold);
     return Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      if (year.isNotBlank) Text(year!, style: style),
-      if (vote != 'N/A' && vote != '0.0')
+      if (_c.rating case final rating?)
         chip(Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
           const Icon(Icons.star, size: 13, color: AppColors.gold),
-          Text(vote, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+          Text(rating, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
         ])),
-      if ((m?.runtime ?? 0) > 0) Text('${m!.runtime} min', style: style),
-      if (d != null) Text(S.current.seasonCount(d.numberOfSeasons), style: style),
-      chip(Text(m?.quality.orNull?.toUpperCase() ?? 'HD',
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+      for (final fact in _c.facts)
+        Text(fact, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      for (final label in [?_c.quality, ?_c.status]) chip(Text(label, style: small)),
     ]);
   }
 
@@ -318,33 +318,6 @@ class _DetailPageState extends State<DetailPage> {
       e == null ? _c.playCurrent() : _c.playEpisode(e);
     });
 
-
-  Widget _overview(String text) {
-    const style = TextStyle(fontSize: 13, height: 1.45, color: AppColors.textMuted);
-    return LayoutBuilder(builder: (context, box) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
-        maxLines: 3,
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout(maxWidth: box.maxWidth);
-      final long = painter.didExceedMaxLines;
-      painter.dispose();
-      if (!long) return Text(text, style: style);
-      return GestureDetector(
-        onTap: () => setState(() => _overviewOpen = !_overviewOpen),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
-          Text(text,
-            maxLines: _overviewOpen ? null : 3,
-            overflow: _overviewOpen ? null : TextOverflow.ellipsis,
-            style: style),
-          Text(_overviewOpen ? S.current.showLess : S.current.showMore,
-            style: const TextStyle(
-              fontSize: 12, color: AppColors.red, fontWeight: FontWeight.bold)),
-        ]));
-    });
-  }
-
   /// Null when there is nothing to open, so that it does not look tappable.
   VoidCallback? _opens(Listing? listing) => listing == null
       ? null
@@ -357,6 +330,10 @@ class _DetailPageState extends State<DetailPage> {
     final genres = _c.genres;
     final overview = (_c.movie?.overview ?? _c.series?.overview).orNull;
     return [
+      if (TitleStanding.hasAny(_c)) ...[
+        const SizedBox(height: 8),
+        TitleStanding(_c),
+      ],
       if (genres.isNotEmpty) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -375,7 +352,8 @@ class _DetailPageState extends State<DetailPage> {
       ],
       if (overview != null) ...[
         const SizedBox(height: 12),
-        _overview(overview),
+        MoreText(overview, lines: 3, style: const TextStyle(
+          fontSize: 13, height: 1.45, color: AppColors.textMuted)),
       ],
       if (_c.credit case (final role, final people)) ...[
         const SizedBox(height: 4),
@@ -412,6 +390,11 @@ class _DetailPageState extends State<DetailPage> {
             Expanded(
               child: Text(s.episodes,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+            if (_c.episodes.length > 1)
+              IconButton(
+                tooltip: _c.newestFirst ? s.oldestFirst : s.newestFirst,
+                onPressed: _c.toggleOrder,
+                icon: const Icon(Icons.swap_vert, size: 20)),
             if (_c.episodes.isNotEmpty)
               TextButton.icon(
                 onPressed: _c.downloadAll,
@@ -449,9 +432,9 @@ class _DetailPageState extends State<DetailPage> {
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         sliver: SliverList.separated(
-          itemCount: _c.episodes.length,
+          itemCount: _c.listedEpisodes.length,
           separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, i) => _episodeCard(_c.episodes[i])),
+          itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i])),
       ),
     ];
   }
@@ -491,7 +474,7 @@ class _DetailPageState extends State<DetailPage> {
                   Text(e.overview!, maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11, color: AppColors.textDim)),
                 Text([
-                  if ((e.runtime ?? 0) > 0) '${e.runtime} min',
+                  ...e.facts,
                   if (item != null)
                     item.status == DownloadStatus.completed
                         ? item.formattedSize
