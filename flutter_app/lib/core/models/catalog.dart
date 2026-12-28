@@ -38,16 +38,28 @@ class Genre {
   final String id, name, slug;
 }
 
+/// Someone who made or acts in a title. [id] opens their other titles.
+class Person {
+  const Person(this.name, [this.id]);
+  final String name;
+  final int? id;
+}
+
 class CastMember {
-  const CastMember({this.id = '', this.name = '', this.character, this.profilePath});
+  const CastMember({
+    this.id = '', this.name = '', this.character, this.profilePath, this.personId,
+  });
   factory CastMember.fromJson(Json j) => CastMember(
     id: asString(j['id']),
     name: asString(j['name']),
     character: asStringOrNull(j['character']),
     profilePath: asStringOrNull(j['profilePath']),
+    personId: asIntOrNull(j['tmdbPersonId']),
   );
   final String id, name;
   final String? character, profilePath;
+  final int? personId;
+  Person get person => Person(name, personId);
   String get profileUrl => tmdbImage(profilePath, 'w342');
 }
 
@@ -166,6 +178,19 @@ class MediaPage {
       totalPages: asInt(p['totalPages'], 1),
     );
   }
+
+  /// What a person made, then what they act in, or the other way round. Each
+  /// part starts with the newest.
+  factory MediaPage.fromPerson(Json j, {required bool madeFirst}) {
+    List<MediaItem> both(String films, String series) => [
+      ...asList(j[films], MediaItem.fromJson),
+      ...asList(j[series], (i) => MediaItem.fromJson(i, defaultType: 'tv_series')),
+    ]..sort((a, b) => (b.releaseDate ?? '').compareTo(a.releaseDate ?? ''));
+    final made = both('directedMovies', 'createdSeries');
+    final acted = both('castMovies', 'castSeries');
+    return MediaPage(items: madeFirst ? [...made, ...acted] : [...acted, ...made]);
+  }
+
   final List<MediaItem> items;
   final int page, totalPages;
 }
@@ -211,7 +236,10 @@ class MovieDetail {
     genres: asList(j['genres'], Genre.fromJson),
     cast: asList(j['cast'], CastMember.fromJson),
     trailerUrl: _httpsUrl(j['trailerUrl']),
-    director: asStringOrNull(j['director']),
+    director: switch (asString(j['director'])) {
+      '' => null,
+      final name => Person(name, asIntOrNull(j['directorTmdbId'])),
+    },
   );
 
   MovieDetail withSlug(String slug) => MovieDetail(
@@ -227,7 +255,8 @@ class MovieDetail {
   final int? tmdbId, runtime;
   final int viewCount;
   final String? imdbId, overview, tagline, posterPath, backdropPath;
-  final String? releaseDate, voteAverage, quality, country, trailerUrl, director;
+  final String? releaseDate, voteAverage, quality, country, trailerUrl;
+  final Person? director;
   final List<Genre> genres;
   final List<CastMember> cast;
 
@@ -338,8 +367,8 @@ class SeriesDetail {
       defaultSeason: ds == null ? null : Season.fromJson(ds),
       trailerUrl: _httpsUrl(j['trailerUrl']),
       creators: [
-        for (final name in asList(j['createdBy'], (c) => asString(c['name'])))
-          if (name.isNotBlank) name,
+        for (final p in asList(j['createdBy'], (c) => Person(asString(c['name']), asIntOrNull(c['id']))))
+          if (p.name.isNotBlank) p,
       ],
     );
   }
@@ -359,7 +388,7 @@ class SeriesDetail {
   final int numberOfSeasons, numberOfEpisodes;
   final String? imdbId, overview, tagline, posterPath, backdropPath;
   final String? firstAirDate, voteAverage, country, status, trailerUrl;
-  final List<String> creators;
+  final List<Person> creators;
   final List<Genre> genres;
   final List<Season> seasons;
   final List<CastMember> cast;

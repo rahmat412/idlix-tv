@@ -71,13 +71,30 @@ void main() {
 
   test('details are read from the website', () {
     final film = MovieDetail.fromJson(const {
-      'id': 'm', 'director': 'Joe', 'trailerUrl': 'https://youtu.be/x'}).withSlug('m');
-    expect((film.director, film.trailerUrl), ('Joe', 'https://youtu.be/x'));
+      'id': 'm', 'director': 'Joe', 'directorTmdbId': 5, 'trailerUrl': 'https://youtu.be/x'}).withSlug('m');
+    expect((film.director?.name, film.director?.id, film.trailerUrl),
+      ('Joe', 5, 'https://youtu.be/x'));
+    expect(MovieDetail.fromJson(const {'id': 'm'}).director, isNull);
+    expect(CastMember.fromJson(const {'id': 'c', 'tmdbPersonId': 3}).person.id, 3);
     final series = SeriesDetail.fromJson(const {
-      'id': 's', 'trailerUrl': 'intent://x', 'createdBy': [{'name': 'Ana'}, {'name': ''}]})
+      'id': 's', 'trailerUrl': 'intent://x', 'createdBy': [{'id': 7, 'name': 'Ana'}, {'name': ''}]})
         .withSlug('s');
-    expect((series.creators.join(), series.trailerUrl), ('Ana', null));
+    expect([for (final p in series.creators) (p.name, p.id)], [('Ana', 7)]);
+    expect(series.trailerUrl, isNull);
     expect(const WatchHistoryItem(
       contentId: 'a', title: 'A', positionMs: 5000, durationMs: 20000).minutesLeft, 1);
+  });
+
+  test("a person's titles start with the tapped role, newest first", () {
+    const json = {
+      'castMovies': [{'id': 'old', 'releaseDate': '2001-01-01'}],
+      'castSeries': [{'id': 'show', 'firstAirDate': '2020-01-01'}],
+      'directedMovies': [{'id': 'own', 'releaseDate': '1999-01-01'}],
+    };
+    List<String> ids({required bool madeFirst}) =>
+        [for (final i in MediaPage.fromPerson(json, madeFirst: madeFirst).items) i.id];
+    expect(ids(madeFirst: false), ['show', 'old', 'own']);
+    expect(ids(madeFirst: true), ['own', 'show', 'old']);
+    expect(MediaPage.fromPerson(json, madeFirst: false).items.first.isSeries, isTrue);
   });
 }

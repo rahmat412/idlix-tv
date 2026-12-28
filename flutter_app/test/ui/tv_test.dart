@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idlix/tv/tv_listing_page.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/player_appearance.dart';
 import 'package:idlix/core/repository/my_list.dart';
@@ -174,7 +175,24 @@ void main() {
     await t.pumpAndSettle();
     final s = S.current;
     expect(_focused<TvButton>()?.label, '${s.resume} S2E1 • ${s.remainingMinutes(30)}');
-    expect(find.text('${s.createdBy}: Ana, Ben'), findsOneWidget);
+    expect(find.text('Ben'), findsOneWidget);
+    Future<void> opens(String label, String first) async {
+      await _press(t, _ok);
+      await t.pumpAndSettle();
+      expect(find.byType(TvListingPage), findsOneWidget, reason: label);
+      expect(_focused<TvPosterCard>()?.item.title, first);
+      Navigator.of(t.element(find.byType(TvListingPage))).pop();
+      await t.pumpAndSettle();
+    }
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, 'Ana');
+    await opens('Ana', 'By 7 1');
+    expect(_focused<TvButton>()?.label, 'Ana');
+    await _press(t, _up);
+    expect(_focused<TvButton>()?.label, 'Drama');
+    await opens('Drama', 'Genre drama 1');
+    await _press(t, _down, 2);
+    expect(_focused<TvButton>()?.label, startsWith(s.resume));
     await _press(t, _right, 2);
     expect(_focused<TvButton>()?.label, s.trailer);
     await _press(t, _ok);
@@ -185,12 +203,16 @@ void main() {
     expect(_focused<TvButton>()?.label, s.trailer);
     await _press(t, _down, 3);
     await t.pumpAndSettle();
+    await _press(t, _left);
+    await opens('Cleo', 'With 9 1');
+    await _press(t, _down);
+    await t.pumpAndSettle();
     expect(_focused<TvPosterCard>()?.item.title, startsWith('Like'));
     expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).bottom, lessThanOrEqualTo(540));
 
     watch(2, 1, 100);
     await c.followHistory();
-    await _press(t, _up, 4);
+    await _press(t, _up, 5);
     await t.pumpAndSettle();
     expect(find.text('${s.play} S2E2'), findsOneWidget);
     expect(t.takeException(), isNull);

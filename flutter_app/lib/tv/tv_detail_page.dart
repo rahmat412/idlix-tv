@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/models/catalog.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../mobile/detail_controller.dart';
 import '../mobile/media_widgets.dart' show Spinner;
@@ -11,6 +12,7 @@ import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
+import 'tv_listing_page.dart';
 import 'tv_media.dart';
 import 'tv_widgets.dart';
 
@@ -57,7 +59,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
   }
 
   Future<void> _openTrailer(String url) async {
-    if (await openTrailer(url) || !mounted) return;
+    if (await openTrailer(context, title: _c.title, url: url) || !mounted) return;
     final s = S.current;
     await showTvDialog<void>(context,
       title: s.trailer, message: s.trailerNotOpened, actions: [(s.back, null)]);
@@ -77,7 +79,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
               TvButton(label: s.retry, autofocus: true, onPressed: _c.load),
             ]));
         }
-        final cast = _c.movie?.cast ?? _c.series?.cast ?? const <CastMember>[];
+        final cast = _c.cast;
         return ListView(
           padding: const EdgeInsets.only(bottom: 32),
           scrollCacheExtent: const ScrollCacheExtent.pixels(900),
@@ -99,7 +101,6 @@ class _TvDetailPageState extends State<TvDetailPage> {
     final m = _c.movie, d = _c.series;
     final vote = formatRating(m?.voteAverage ?? d?.voteAverage);
     final date = m?.releaseDate ?? d?.firstAirDate;
-    final genres = (m?.genres ?? d?.genres ?? const <Genre>[]).map((g) => g.name).join(', ');
     final overview = m?.overview ?? d?.overview;
     final canPlay = !_c.isSeries || _c.selected != null;
     final entry = _c.listEntry;
@@ -128,7 +129,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
                 Text('$vote / 10', style: const TextStyle(fontSize: 12)),
               ],
               if (date.isNotBlank) Text(date!.split('-').first, style: muted),
-              if (genres.isNotEmpty) Flexible(child: Text(genres, maxLines: 1, style: muted)),
+              for (final g in _c.genres.take(5)) _link(g.name, _c.ofGenre(g)),
             ]),
             if (overview.isNotBlank)
               ConstrainedBox(
@@ -136,8 +137,11 @@ class _TvDetailPageState extends State<TvDetailPage> {
                 child: Text(overview!, maxLines: 3, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 13, height: 1.4, color: AppColors.textMuted))),
-            if (_c.credit case (final role, final name))
-              Text('$role: $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+            if (_c.credit case (final role, final people))
+              Row(spacing: 8, children: [
+                Text('$role:', style: muted),
+                for (final p in people.take(4)) _link(p.name, _c.ofPerson(p, maker: true)),
+              ]),
             Row(spacing: 12, children: [
               if (canPlay)
                 TvButton(
@@ -208,8 +212,18 @@ class _TvDetailPageState extends State<TvDetailPage> {
           ]))),
     ]));
 
-  /// Focusable only so that the row can be scrolled through.
+  Widget _link(String label, Listing? listing) => Flexible(
+    child: listing == null
+        ? Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted))
+        : TvButton(label: label, compact: true, onPressed: () => openTvListing(context, listing)));
+
+  /// Focusable even without titles, so that the row can be scrolled through.
   Widget _castCard(CastMember p) => TvFocusable(
+    onPressed: switch (_c.ofPerson(p.person)) {
+      null => null,
+      final listing => () => openTvListing(context, listing),
+    },
     builder: (_, focused) => Container(
       width: 100, height: 160,
       padding: const EdgeInsets.all(8),

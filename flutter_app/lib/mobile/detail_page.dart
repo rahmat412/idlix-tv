@@ -10,6 +10,7 @@ import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_store.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../playback/player_engine.dart';
 import '../ui/app_colors.dart';
@@ -18,6 +19,7 @@ import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
+import 'listing_page.dart';
 import 'media_widgets.dart';
 import 'player_sheets.dart';
 import 'player_view.dart';
@@ -296,7 +298,7 @@ class _DetailPageState extends State<DetailPage> {
 
   Future<void> _openTrailer(String url) async {
     unawaited(_engine.pause());
-    if (await openTrailer(url) || !mounted) return;
+    if (await openTrailer(context, title: _c.title, url: url) || !mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(S.current.trailerNotOpened)));
   }
@@ -343,36 +345,60 @@ class _DetailPageState extends State<DetailPage> {
     });
   }
 
+  /// Null when there is nothing to open, so that it does not look tappable.
+  VoidCallback? _opens(Listing? listing) => listing == null
+      ? null
+      : () {
+          _engine.pause();
+          openListing(context, listing);
+        };
+
   List<Widget> _about() {
-    final genres = _c.movie?.genres ?? _c.series?.genres ?? const [];
+    final genres = _c.genres;
     final overview = (_c.movie?.overview ?? _c.series?.overview).orNull;
     return [
       if (genres.isNotEmpty) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final g in genres)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border)),
-              child: Text(g.name,
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted))),
+            Material(
+              color: Colors.transparent,
+              shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _opens(_c.ofGenre(g)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Text(g.name,
+                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted))))),
         ]),
       ],
       if (overview != null) ...[
         const SizedBox(height: 12),
         _overview(overview),
       ],
-      if (_c.credit case (final role, final name)) ...[
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(text: '$role: ', children: [
-            TextSpan(text: name, style: const TextStyle(color: AppColors.text)),
-          ]),
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      if (_c.credit case (final role, final people)) ...[
+        const SizedBox(height: 4),
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('$role:', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          for (final p in people) _maker(p),
+        ]),
       ],
     ];
+  }
+
+  Widget _maker(Person person) {
+    final open = _opens(_c.ofPerson(person, maker: true));
+    return InkWell(
+      onTap: open,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Text(person.name,
+          style: TextStyle(
+            fontSize: 12, color: AppColors.text,
+            decoration: open == null ? null : TextDecoration.underline,
+            decorationColor: AppColors.textDim))));
   }
 
   List<Widget> _episodes() {
@@ -484,7 +510,7 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   List<Widget> _cast() {
-    final cast = _c.movie?.cast ?? _c.series?.cast ?? const [];
+    final cast = _c.cast;
     if (cast.isEmpty) return const [];
     return [
       SliverPadding(
@@ -502,7 +528,10 @@ class _DetailPageState extends State<DetailPage> {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, i) => SizedBox(
               width: 76,
-              child: Column(spacing: 4, children: [
+              child: InkWell(
+                onTap: _opens(_c.ofPerson(cast[i].person)),
+                borderRadius: BorderRadius.circular(8),
+                child: Column(spacing: 4, children: [
                 ClipOval(
                   child: SizedBox.square(dimension: 64, child: NetImage(cast[i].profileUrl))),
                 Text(cast[i].name, maxLines: 2, textAlign: TextAlign.center,
@@ -511,7 +540,7 @@ class _DetailPageState extends State<DetailPage> {
                   Text(cast[i].character!, maxLines: 1, textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 10, color: AppColors.textDim)),
-              ]),
+              ])),
             ),
           ),
         ),

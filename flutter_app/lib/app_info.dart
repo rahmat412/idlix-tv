@@ -7,6 +7,7 @@ import 'core/update/release_ini.dart';
 /// Which of the two apps this build is.
 abstract final class AppInfo {
   static String version = '';
+  static String id = 'com.idlix.app';
 
   /// `--dart-define=APP_FORM=tv` runs the TV interface without the Android
   /// flavor, e.g. on the iOS simulator.
@@ -14,7 +15,11 @@ abstract final class AppInfo {
   static final isTv = (_form.isEmpty ? appFlavor : _form) == 'tv';
   static AppPlatform get platform => isTv ? AppPlatform.tv : AppPlatform.mobile;
 
-  static Future<void> load() async => version = (await PackageInfo.fromPlatform()).version;
+  static Future<void> load() async {
+    final info = await PackageInfo.fromPlatform();
+    version = info.version;
+    if (info.packageName.contains('.')) id = info.packageName;
+  }
 
   @visibleForTesting
   static void setVersion(String v) => version = v;

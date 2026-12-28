@@ -14,7 +14,7 @@ Future<void> prepareWindowsWebView(
   try {
     final ip = (await lookup(host)).first.address;
     _setEnvironment('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS',
-        '--host-resolver-rules="MAP $host $ip"');
+        '--host-resolver-rules="MAP $host $ip" --autoplay-policy=no-user-gesture-required');
   } catch (e) {
     debugPrint('Web view uses the system DNS: ${e.runtimeType}');
   }

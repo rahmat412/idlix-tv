@@ -125,6 +125,10 @@ class IdlixRepository {
     (await _getJson('/api/${series ? 'series' : 'movies'}/$slug/related'))['data'],
     MediaItem.fromJson);
 
+  /// Everything one person made or acts in.
+  Future<MediaPage> person(int id, {required bool madeFirst}) async =>
+      MediaPage.fromPerson(await _getJson('/api/person/$id'), madeFirst: madeFirst);
+
   Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) => _orNull(
     () async => EpisodeResponse.fromJson(
       await _getJson('/api/series/$slug/season/$season/episode/$episode'),

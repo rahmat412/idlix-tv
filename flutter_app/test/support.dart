@@ -8,8 +8,10 @@ import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/store/prefs.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 import 'fake_my_list_api.dart';
 
@@ -54,6 +56,71 @@ List<String> catchLinks(WidgetTester t, {int works = 1}) {
   return opened;
 }
 
+/// Stands in for the system's web view and lets a test speak for the page.
+class FakeWebView extends WebViewPlatform {
+  FakeWebView() { WebViewPlatform.instance = this; }
+
+  final scripts = <String>[];
+  String? html, address;
+  late void Function(JavaScriptMessage) _receive;
+  late NavigationRequestCallback navigate;
+
+  void say(String message) => _receive(JavaScriptMessage(message: message));
+
+  @override
+  PlatformWebViewController createPlatformWebViewController(
+    PlatformWebViewControllerCreationParams params) => _FakeController(this, params);
+  @override
+  PlatformNavigationDelegate createPlatformNavigationDelegate(
+    PlatformNavigationDelegateCreationParams params) => _FakeNavigation(this, params);
+  @override
+  PlatformWebViewWidget createPlatformWebViewWidget(
+    PlatformWebViewWidgetCreationParams params) => _FakeWidget(params);
+}
+
+class _FakeController extends PlatformWebViewController {
+  _FakeController(this.view, super.params) : super.implementation();
+  final FakeWebView view;
+
+  @override
+  Future<void> setJavaScriptMode(JavaScriptMode mode) async {}
+  @override
+  Future<void> setBackgroundColor(Color color) async {}
+  @override
+  Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async {}
+  @override
+  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async =>
+      view._receive = params.onMessageReceived;
+  @override
+  Future<void> loadHtmlString(String html, {String? baseUrl}) async {
+    view.html = html;
+    view.address = baseUrl;
+  }
+  @override
+  Future<void> loadRequest(LoadRequestParams params) async => view.address = '${params.uri}';
+  @override
+  Future<void> runJavaScript(String script) async => view.scripts.add(script);
+}
+
+class _FakeNavigation extends PlatformNavigationDelegate {
+  _FakeNavigation(this.view, super.params) : super.implementation();
+  final FakeWebView view;
+
+  @override
+  Future<void> setOnNavigationRequest(NavigationRequestCallback callback) async =>
+      view.navigate = callback;
+  @override
+  Future<void> setOnHttpError(HttpResponseErrorCallback callback) async {}
+  @override
+  Future<void> setOnWebResourceError(WebResourceErrorCallback callback) async {}
+}
+
+class _FakeWidget extends PlatformWebViewWidget {
+  _FakeWidget(super.params) : super.implementation();
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
 /// Knows one series, with [perSeason] episodes in each of two seasons.
 class SeriesRepository implements IdlixRepository {
   static const perSeason = 3;
@@ -65,7 +132,9 @@ class SeriesRepository implements IdlixRepository {
 
   @override
   Future<SeriesDetail?> seriesDetail(String slug) async => SeriesDetail(
-    id: 'x', title: 'Show', slug: slug, tagline: 'Trust no one.', creators: const ['Ana', 'Ben'],
+    id: 'x', title: 'Show', slug: slug, tagline: 'Trust no one.', creators: const [Person('Ana', 7), Person('Ben')],
+    genres: const [Genre(name: 'Drama', slug: 'drama'), Genre(name: 'Old')],
+    cast: const [CastMember(name: 'Cleo', character: 'Queen', personId: 9), CastMember(name: 'Dan')],
     trailerUrl: 'https://www.youtube.com/watch?v=abc', numberOfSeasons: 2,
     overview: 'A long story. ' * 30,
     seasons: const [Season(seasonNumber: 2), Season()],
@@ -74,6 +143,16 @@ class SeriesRepository implements IdlixRepository {
   @override
   Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) async =>
       EpisodeResponse(season: Season(seasonNumber: season, episodes: _episodes(season)));
+
+  @override
+  Future<MediaPage> browse({
+    int page = 1, String? network, String? genre, String? excludeGenre,
+    String? country, String? language,
+  }) async => MediaPage(items: titles('Genre $genre', 3));
+
+  @override
+  Future<MediaPage> person(int id, {required bool madeFirst}) async =>
+      MediaPage(items: titles('${madeFirst ? 'By' : 'With'} $id', 3));
 
   @override
   Future<List<MediaItem>> related(String slug, {required bool series}) async =>

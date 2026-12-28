@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:filter_player/filter_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:idlix/mobile/listing_page.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/repository/watch_history_sync.dart';
@@ -264,15 +265,36 @@ void main() {
       await t.tap(find.text(s.trailer));
       await t.pumpAndSettle();
       expect(find.text(s.trailerNotOpened), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(find.text(s.trailerNotOpened), findsNothing);
 
       final page = find.byType(Scrollable).first;
-      await t.scrollUntilVisible(find.textContaining('Ana, Ben'), 100, scrollable: page);
+      Future<void> opens(String label, String first) async {
+        await t.scrollUntilVisible(find.text(label), 100, scrollable: page);
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+        expect(find.widgetWithText(AppBar, label), findsOneWidget);
+        expect(find.text(first), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+      Future<void> staysHere(String label) async {
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+        expect(find.byType(ListingPage), findsNothing);
+      }
+      await opens('Drama', 'Genre drama 1');
+      await staysHere('Old');
+      await opens('Ana', 'By 7 1');
+      await staysHere('Ben');
       await t.scrollUntilVisible(find.textContaining('2. Part 2'), 100, scrollable: page);
       expect(find.bySemanticsLabel(RegExp('Part 1.*${s.watched}|${s.watched}.*Part 1', dotAll: true)),
         findsOneWidget);
       expect(t.widget<LinearProgressIndicator>(
         find.descendant(of: find.byType(WatchedMark), matching: find.byType(LinearProgressIndicator)),
       ).value, 0.5);
+      await opens('Cleo', 'With 9 1');
       await t.scrollUntilVisible(find.text('Like 1'), 100, scrollable: page);
       expect(find.text(s.moreLikeThis), findsOneWidget);
       expect(t.takeException(), isNull);

@@ -11,6 +11,7 @@ import '../core/util/text.dart';
 import '../downloads/download_item.dart';
 import '../downloads/download_manager.dart';
 import '../downloads/download_store.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../playback/playback_session.dart';
 
@@ -78,13 +79,27 @@ class DetailController extends ChangeNotifier {
   String? get tagline => (series?.tagline ?? movie?.tagline).orNull;
   String? get trailerUrl => series?.trailerUrl ?? movie?.trailerUrl;
 
+  List<Genre> get genres => movie?.genres ?? series?.genres ?? const [];
+  List<CastMember> get cast => movie?.cast ?? series?.cast ?? const [];
+
   /// Who made it, with the role in front.
-  (String, String)? get credit {
+  (String, List<Person>)? get credit {
     final s = S.current;
-    if (movie?.director.orNull case final name?) return (s.director, name);
+    if (movie?.director case final person?) return (s.director, [person]);
     final creators = series?.creators ?? const [];
-    return creators.isEmpty ? null : (s.createdBy, creators.join(', '));
+    return creators.isEmpty ? null : (s.createdBy, creators);
   }
+
+  /// Everything of a genre, or null when the title does not say which it is.
+  Listing? ofGenre(Genre genre) => genre.slug.isBlank
+      ? null
+      : Listing(genre.name, (page) => _repo.browse(page: page, genre: genre.slug));
+
+  /// Everything of a person, or null when the title does not say who it is.
+  Listing? ofPerson(Person person, {bool maker = false}) => switch (person.id) {
+    null => null,
+    final id => Listing(person.name, (_) => _repo.person(id, madeFirst: maker)),
+  };
 
   /// "S1E9", or null for a film.
   String? get selectedLabel =>

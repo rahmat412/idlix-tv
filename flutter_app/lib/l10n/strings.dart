@@ -29,6 +29,9 @@ class S {
   String get trailer => _t('Trailer', 'Trailer');
   String get trailerNotOpened =>
       _t('The trailer could not be opened.', 'Trailer tidak bisa dibuka.');
+  String get trailerNotPlayable =>
+      _t('This trailer cannot be played here.', 'Trailer ini tidak bisa diputar di sini.');
+  String get openInYouTube => _t('Open in YouTube', 'Buka di YouTube');
   String get director => _t('Director', 'Sutradara');
   String get createdBy => _t('Created by', 'Dibuat oleh');
   String get moreLikeThis => _t('More Like This', 'Lainnya Seperti Ini');
