@@ -19,6 +19,7 @@ import 'package:idlix/tv/tv_settings_page.dart';
 import 'package:idlix/tv/tv_shell.dart';
 import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
+import 'package:idlix/ui/placeholders.dart';
 
 import '../fake_my_list_api.dart';
 import '../support.dart';
@@ -156,10 +157,14 @@ void main() {
     await _pumpTv(t, TvShell(pageBuilder: (_) => TvFeedPage(const [], feed: HomeFeed(
       const [FeedRow('Row', false)],
       movies: ({int page = 1, String? sort, String? genre}) => answer.future))));
+    final row = t.getTopLeft(find.text('Row'));
+    expect(find.byType(Bone), findsWidgets);
     await _press(t, _down);
     answer.complete(MediaPage(items: titles('m', 3)));
     await t.pump();
     await t.pump();
+    expect(find.byType(Bone), findsNothing);
+    expect(t.getTopLeft(find.text('Row')), row);
     expect(_focused<TvButton>()?.icon, Icons.play_arrow);
   });
 

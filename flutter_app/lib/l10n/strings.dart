@@ -150,6 +150,11 @@ class S {
   String get historyNotChangedTitle => _t('Nothing was removed', 'Tidak ada yang dihapus');
   String get historyNotChanged => _t('Your account could not be updated. Check your connection and try again.', 'Akun Anda tidak dapat diperbarui. Periksa koneksi lalu coba lagi.');
   String get clearHistoryMessage => _t('Are you sure you want to remove all items from your watch history?', 'Apakah Anda yakin ingin menghapus semua daftar riwayat menonton?');
+  String get loading => _t('Loading', 'Memuat');
+  String get options => _t('Options', 'Opsi');
+  String get removeTitle => _t('Remove this title', 'Hapus judul ini');
+  String get removeTitleMessage => _t('It leaves Continue Watching, and starts from the beginning next time.', 'Judul ini hilang dari Lanjutkan Menonton dan diputar dari awal lain kali.');
+  String get removeAccountTitleMessage => _t('It leaves Continue Watching on your account, including on the website, and starts from the beginning next time.', 'Judul ini hilang dari Lanjutkan Menonton di akun Anda, termasuk di situs web, dan diputar dari awal lain kali.');
   String get cancel => _t('Cancel', 'Batal');
   String get retry => _t('Retry', 'Coba Lagi');
   String get unableToConnect => _t('Unable to connect to server', 'Gagal terhubung ke server');

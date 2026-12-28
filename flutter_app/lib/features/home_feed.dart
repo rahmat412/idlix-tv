@@ -55,6 +55,9 @@ class HomeFeed extends ChangeNotifier {
       if (_items[r] case final items? when items.isNotEmpty) (r, items),
   ];
 
+  /// What to show placeholders for while loading.
+  Iterable<FeedRow> get expected => rows.where((r) => !r.personal || _account != null);
+
   bool get isEmpty => _items.values.every((l) => l.isEmpty);
 
   /// Titles for the large banner, best first.

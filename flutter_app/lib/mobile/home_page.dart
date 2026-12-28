@@ -55,8 +55,8 @@ class _HomePageState extends State<HomePage> {
       final history = WatchHistoryStore.instance.unfinished;
       final myList = MyList.instance.value;
       final nothingSaved = history.isEmpty && myList.isEmpty;
+      final waiting = _feed.isEmpty && _feed.loading;
       final banner = _feed.banner;
-      if (_feed.isEmpty && _feed.loading && nothingSaved) return const Spinner();
       return RefreshIndicator(
         color: AppColors.red,
         onRefresh: () => Future.wait([
@@ -73,7 +73,10 @@ class _HomePageState extends State<HomePage> {
               ])
             : ListView(padding: EdgeInsets.zero, children: [
                 const SafeArea(bottom: false, child: HomeHeader()),
-                if (banner.isNotEmpty) HeroPager(banner),
+                if (banner.isNotEmpty)
+                  HeroPager(banner)
+                else if (waiting)
+                  const HeroPlaceholder(),
                 if (history.isNotEmpty) ...[
                   RowTitle(s.continueWatching),
                   SizedBox(
@@ -87,15 +90,16 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
                 if (myList.isNotEmpty) PosterRow(s.myList, myList),
-                if (_feed.isEmpty)
+                if (waiting)
+                  for (final row in _feed.expected)
+                    PosterRow(row.title, null, ranked: row.ranked)
+                else if (_feed.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: _feed.loading
-                        ? const Spinner()
-                        : Card(
-                            child: MessageView(
-                              title: _feed.error ?? s.failedLoadRecommendations,
-                              actions: _errorActions))),
+                    child: Card(
+                      child: MessageView(
+                        title: _feed.error ?? s.failedLoadRecommendations,
+                        actions: _errorActions))),
                 for (final (row, items) in _feed.content)
                   PosterRow(row.title, items, ranked: row.ranked),
                 const SizedBox(height: 24),

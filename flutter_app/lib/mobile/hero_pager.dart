@@ -6,9 +6,50 @@ import '../core/util/text.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/placeholders.dart';
 import '../ui/title_logo.dart';
 import 'detail_controller.dart';
 import 'media_widgets.dart';
+
+const _wideFrom = 700.0;
+
+double _heroHeight(double width, double screen) => width >= _wideFrom
+    ? (width * 9 / 16).clamp(360.0, (screen * 0.72).clamp(360.0, 900.0))
+    : (screen * 0.62).clamp(400.0, 560.0);
+
+/// Takes the banner's place while it loads.
+class HeroPlaceholder extends StatelessWidget {
+  const HeroPlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    final wide = box.maxWidth >= _wideFrom;
+    return Semantics(
+      label: S.current.loading,
+      child: SizedBox(
+        height: _heroHeight(box.maxWidth, MediaQuery.sizeOf(context).height),
+        child: Pulse(
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                stops: [0, 0.5, 1],
+                colors: [AppColors.surface, AppColors.surface, AppColors.background])),
+            padding: wide
+                ? const EdgeInsets.fromLTRB(56, 0, 56, 40)
+                : const EdgeInsets.fromLTRB(16, 0, 16, 36),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              spacing: 16,
+              children: [
+                Bone(width: wide ? 360 : 220, height: wide ? 90 : 60),
+                Bone(width: wide ? 440 : 160, height: 12),
+                if (wide) const Bone(width: 400, height: 12),
+                const Bone(width: 110, height: 40),
+              ])))));
+  });
+}
 
 /// The large banner on Home. Swiped on phones, with arrows on wide windows.
 class HeroPager extends StatefulWidget {
@@ -20,7 +61,6 @@ class HeroPager extends StatefulWidget {
 }
 
 class _HeroPagerState extends State<HeroPager> {
-  static const _wideFrom = 700.0;
   final _pages = PageController();
   int _page = 0;
 
@@ -43,11 +83,8 @@ class _HeroPagerState extends State<HeroPager> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final wide = box.maxWidth >= _wideFrom;
-    final screen = MediaQuery.sizeOf(context).height;
     return SizedBox(
-      height: wide
-          ? (box.maxWidth * 9 / 16).clamp(360.0, (screen * 0.72).clamp(360.0, 900.0))
-          : (screen * 0.62).clamp(400.0, 560.0),
+      height: _heroHeight(box.maxWidth, MediaQuery.sizeOf(context).height),
       child: Stack(children: [
         PageView.builder(
           controller: _pages,
