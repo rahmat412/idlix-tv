@@ -65,6 +65,12 @@ jobs:
           # The default reporter on GitHub ticks tests even when the app crashed under them.
           $run flutter test integration_test -d ${{ matrix.target }} -r expanded
 
+      - name: Try again with libva
+        if: failure() && matrix.target == 'linux'
+        run: |
+          sudo apt-get install -yqq libva2 libva-drm2 libva-x11-2 >/dev/null
+          xvfb-run -a dbus-run-session flutter test integration_test -d linux -r expanded
+
       - name: Show where the Linux app stopped
         if: failure() && matrix.target == 'linux'
         run: |

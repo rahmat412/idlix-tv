@@ -3,7 +3,6 @@ import 'package:idlix/core/config.dart';
 import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/net/api_client.dart';
 import 'package:idlix/core/store/prefs.dart';
-import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/platform/desktop_web_view.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/playback/player_engine.dart';
@@ -11,6 +10,7 @@ import 'package:idlix/ui/app_colors.dart';
 import 'package:idlix/ui/verification_overlay.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 /// What only a real device can show: that this platform's video player and web
@@ -19,14 +19,14 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    // Its own storage, so that a test never touches what the app on this device has saved.
+    SharedPreferences.setPrefix('integration_test.');
     await Prefs.init();
-    WatchHistoryStore.instance.load();
     await ApiClient.instance.init(userAgent: 'IDLIX test');
     await prepareWindowsWebView(AppConfig.backendUri.host, ApiClient.instance.dns.lookup);
   });
 
   const target = PlaybackTarget(contentId: 'test', contentType: 'movie', title: 'Test');
-  tearDownAll(() => WatchHistoryStore.instance.remove(target.contentId));
 
   Future<void> until(WidgetTester t, bool Function() done, String what, [int seconds = 60]) async {
     final watch = Stopwatch()..start();
