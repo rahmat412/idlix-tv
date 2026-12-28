@@ -70,6 +70,11 @@ set_target_properties(${BINARY_NAME}
 )
 
 
+# The video player's engine. Without this the plugin takes the newest nightly build.
+set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0")
+set(FVP_DEPS_ARCHIVE "mdk-sdk-linux-x64.tar.xz")
+set(FVP_DEPS_SHA256 "bda670d954f2b3ae0f0317294b1208e5eb9868f33ee1e9a3d51a054bbee32a2d")
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)

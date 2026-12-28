@@ -53,6 +53,11 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# The video player's engine. Without this the plugin takes the newest nightly build.
+set(FVP_DEPS_URL "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0")
+set(FVP_DEPS_ARCHIVE "mdk-sdk-windows-x64-vs2026.7z")
+set(FVP_DEPS_SHA256 "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254")
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)

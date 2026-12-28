@@ -65,11 +65,18 @@ jobs:
           # The default reporter on GitHub ticks tests even when the app crashed under them.
           $run flutter test integration_test -d ${{ matrix.target }} -r expanded
 
-      - name: Try again with libva
+      - name: Try older video engines
         if: failure() && matrix.target == 'linux'
         run: |
-          sudo apt-get install -yqq libva2 libva-drm2 libva-x11-2 >/dev/null
-          xvfb-run -a dbus-run-session flutter test integration_test -d linux -r expanded
+          old='v0.41.0 bda670d954f2b3ae0f0317294b1208e5eb9868f33ee1e9a3d51a054bbee32a2d'
+          for new in 'v0.40.1 e53a38b6bcdce99cea852ecff25b0e4acc67539418a04b7c27868c24c130021d' \
+                     'v0.39.0 0394c7443060f29bb420aa0ec8b278ec5ef61d3e84d1d3877c41c967c614980a'; do
+            sed -i "s/${old% *}/${new% *}/; s/${old#* }/${new#* }/" linux/CMakeLists.txt
+            rm -rf build/linux
+            echo "== $new"
+            xvfb-run -a dbus-run-session flutter test integration_test -d linux -r expanded || true
+            old=$new
+          done
 
       - name: Show where the Linux app stopped
         if: failure() && matrix.target == 'linux'
