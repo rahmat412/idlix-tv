@@ -6,6 +6,7 @@ import '../core/models/catalog.dart';
 import '../core/repository/idlix_repository.dart';
 import '../l10n/strings.dart';
 import 'home_feed.dart';
+import 'site_home.dart';
 
 /// `(slug, label)`; the backend's genre names are English in both apps.
 const catalogGenres = [
@@ -19,6 +20,9 @@ class CatalogFeed extends ChangeNotifier {
   CatalogFeed({required bool series, PageLoader? loader})
     : _load = loader ??
           (series ? IdlixRepository.instance.series : IdlixRepository.instance.movies);
+
+  CatalogFeed.of(Listing listing)
+    : _load = (({int page = 1, String? sort, String? genre}) => listing.load(page));
 
   final PageLoader _load;
   List<MediaItem> items = const [];

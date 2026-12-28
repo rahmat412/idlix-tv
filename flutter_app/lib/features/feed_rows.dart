@@ -9,26 +9,28 @@ List<FeedRow> _highlights() => [
   FeedRow.of(_s.recommended, IdlixRepository.instance.recommendations, personal: true),
 ];
 
-/// No sort is the backend's own "popular".
+/// Without a sort, the website sends the newest first.
 List<FeedRow> mobileHomeRows() => [
   ..._highlights(),
-  FeedRow(_s.trendingNow, false, sort: 'popularity'),
+  FeedRow.site(_s.trendingNow, (site) => site.above),
   FeedRow(_s.popularSeries, true, sort: 'popularity'),
-  FeedRow(_s.popularMovies, false),
+  FeedRow(_s.popularMovies, false, sort: 'popularity'),
+  FeedRow.site('', (site) => site.below),
   FeedRow(_s.moviesAction, false, genre: 'action'),
   FeedRow(_s.moviesComedy, false, genre: 'comedy'),
 ];
 
 List<FeedRow> tvHomeRows() => [
   ..._highlights(),
-  FeedRow(_s.trendingNow, false, sort: 'popularity'),
-  FeedRow(_s.popularMovies, false),
+  FeedRow.site(_s.trendingNow, (site) => site.above),
+  FeedRow(_s.popularMovies, false, sort: 'popularity'),
   FeedRow(_s.popularSeries, true, sort: 'popularity'),
+  FeedRow.site('', (site) => site.below),
   FeedRow(_s.moviesAction, false, genre: 'action'),
 ];
 
 List<FeedRow> tvMovieRows() => [
-  FeedRow(_s.popularMoviesIndonesia, false),
+  FeedRow(_s.popularMoviesIndonesia, false, sort: 'popularity'),
   FeedRow(_s.latestMovies, false, sort: 'createdAt'),
   FeedRow(_s.moviesAction, false, genre: 'action'),
   FeedRow(_s.moviesComedy, false, genre: 'comedy'),

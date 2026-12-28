@@ -65,6 +65,8 @@ class MediaItem {
     this.contentType = 'movie',
     this.genres = const [],
     this.hasVideo = true,
+    this.season,
+    this.episode,
   });
 
   factory MediaItem.fromJson(Json j, {String defaultType = 'movie'}) {
@@ -96,6 +98,21 @@ class MediaItem {
     );
   }
 
+  /// A single episode, shown as its series.
+  factory MediaItem.fromEpisode(Json j) {
+    final series = asMap(j['series']) ?? const {};
+    return MediaItem(
+      id: asString(j['id']),
+      title: asString(series['title']),
+      slug: asString(series['slug']),
+      posterPath: asStringOrNull(series['posterPath']),
+      releaseDate: asStringOrNull(series['firstAirDate']),
+      contentType: 'tv_series',
+      season: asInt(asMap(j['season'])?['seasonNumber'], 1),
+      episode: asIntOrNull(j['episodeNumber']),
+    );
+  }
+
   /// An entry of the account's own lists, which name some fields differently.
   factory MediaItem.fromLibrary(Json j) => MediaItem(
     id: asString(j['id']),
@@ -121,7 +138,11 @@ class MediaItem {
   final List<Genre> genres;
   final bool hasVideo;
 
+  /// Set for a single episode; [id] is then the episode's.
+  final int? season, episode;
+
   bool get isSeries => isSeriesType(contentType);
+  String? get badge => episode == null ? quality.orNull : 'S$season E$episode';
   String get posterUrl => tmdbImage(posterPath, 'w342');
   String get backdropUrl => tmdbImage(backdropPath, 'w1280');
   String get logoUrl => tmdbImage(logoPath, 'w500');

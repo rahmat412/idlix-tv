@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/repository/idlix_repository.dart';
 import '../core/repository/my_list.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../features/feed_rows.dart';
 import '../features/home_feed.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import 'account_page.dart';
@@ -24,7 +24,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late final _feed = widget.feed ??
-      HomeFeed(mobileHomeRows(), featured: IdlixRepository.instance.featured);
+      HomeFeed(mobileHomeRows(), site: SiteHome.load);
 
   @override
   void initState() {
@@ -100,8 +100,11 @@ class _HomePageState extends State<HomePage> {
                       child: MessageView(
                         title: _feed.error ?? s.failedLoadRecommendations,
                         actions: _errorActions))),
-                for (final (row, items) in _feed.content)
-                  PosterRow(row.title, items, ranked: row.ranked),
+                for (final row in _feed.content)
+                  if (row.tiles.isNotEmpty)
+                    TileRow(row.title, row.tiles)
+                  else
+                    PosterRow(row.title, row.items, ranked: row.ranked, more: row.more),
                 const SizedBox(height: 24),
               ]),
       );

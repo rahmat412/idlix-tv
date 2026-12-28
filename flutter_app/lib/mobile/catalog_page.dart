@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/catalog_feed.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
-import 'media_widgets.dart';
+import 'listing_page.dart';
 
 /// Movies or series: genre chips over an endless grid.
 class CatalogPage extends StatefulWidget {
@@ -17,31 +17,15 @@ class CatalogPage extends StatefulWidget {
 
 class _CatalogPageState extends State<CatalogPage> {
   late final _feed = widget.feed ?? CatalogFeed(series: widget.series);
-  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_maybeLoadMore);
-    _feed.addListener(_afterLoad);
     _feed.refresh();
-  }
-
-  void _maybeLoadMore() {
-    if (_scroll.hasClients && _scroll.position.extentAfter < 600) _feed.loadMore();
-  }
-
-  /// A tall screen may not be filled by the first page.
-  void _afterLoad() {
-    if (_feed.loading || _feed.loadingMore) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _maybeLoadMore();
-    });
   }
 
   @override
   void dispose() {
-    _scroll.dispose();
     _feed.dispose();
     super.dispose();
   }
@@ -81,23 +65,7 @@ class _CatalogPageState extends State<CatalogPage> {
                         side: const BorderSide(color: AppColors.surfaceVariant),
                         onSelected: (_) => _feed.selectGenre(slug))),
                 ])),
-            Expanded(
-              child: _feed.items.isEmpty
-                  ? _feed.loading
-                        ? const Spinner()
-                        : MessageView(
-                            title: _feed.error ?? s.failedLoadRecommendations,
-                            actions: [
-                              FilledButton(onPressed: _feed.refresh, child: Text(s.retry)),
-                            ])
-                  : RefreshIndicator(
-                      color: AppColors.red,
-                      onRefresh: _feed.refresh,
-                      child: PosterGrid(_feed.items,
-                        controller: _scroll,
-                        footer: _feed.loadingMore
-                            ? const Padding(padding: EdgeInsets.all(16), child: Spinner())
-                            : null))),
+            Expanded(child: EndlessPosters(_feed)),
           ],
         ),
       ),

@@ -4,24 +4,32 @@ import '../core/models/catalog.dart';
 import '../core/repository/idlix_repository.dart';
 import '../core/store/auth_session_store.dart';
 import '../l10n/strings.dart';
+import 'site_home.dart';
 
 typedef PageLoader = Future<MediaPage> Function({int page, String? sort, String? genre});
 typedef TitlesLoader = Future<List<MediaItem>> Function();
 
-/// One horizontal row on a home screen.
+/// One horizontal row on a home screen, or the place of the website's rows.
 class FeedRow {
   const FeedRow(this.title, this.series, {this.sort, this.genre})
-    : load = null, ranked = false, personal = false;
+    : load = null, site = null, ranked = false, personal = false;
 
   const FeedRow.of(this.title, this.load, {this.ranked = false, this.personal = false})
-    : series = false, sort = null, genre = null;
+    : series = false, sort = null, genre = null, site = null;
 
+  const FeedRow.site(this.title, this.site)
+    : series = false, sort = null, genre = null, load = null, ranked = false, personal = false;
+
+  /// For the website's rows, what to show while they load.
   final String title;
   final bool series;
   final String? sort, genre;
 
   /// Takes the place of the catalog.
   final TitlesLoader? load;
+
+  /// Picks from the website's rows, however many there are.
+  final List<HomeSection> Function(SiteHome)? site;
 
   /// Shows each title's place in the row.
   final bool ranked;
@@ -33,7 +41,7 @@ class FeedRow {
 /// Loads the home rows. A row that fails is left out; only an entirely empty
 /// result counts as an error.
 class HomeFeed extends ChangeNotifier {
-  HomeFeed(this.rows, {PageLoader? movies, PageLoader? series, this.featured})
+  HomeFeed(this.rows, {PageLoader? movies, PageLoader? series, this.site})
     : _movies = movies ?? IdlixRepository.instance.movies,
       _series = series ?? IdlixRepository.instance.series {
     AuthSessionStore.instance.addListener(_followAccount);
@@ -41,54 +49,60 @@ class HomeFeed extends ChangeNotifier {
 
   final List<FeedRow> rows;
   final PageLoader _movies, _series;
-  final TitlesLoader? featured;
+  final Future<SiteHome> Function()? site;
 
   bool loading = false;
   String? error;
   Map<FeedRow, List<MediaItem>> _items = const {};
-  List<MediaItem> _featured = const [];
+  SiteHome _site = const SiteHome();
   String? _account = AuthSessionStore.instance.value?.id;
   bool _disposed = false;
 
-  List<(FeedRow, List<MediaItem>)> get content => [
+  List<HomeSection> get content => [
     for (final r in rows)
-      if (_items[r] case final items? when items.isNotEmpty) (r, items),
+      if (r.site case final pick?)
+        ...pick(_site)
+      else if (_items[r] case final items? when items.isNotEmpty)
+        HomeSection(r.title, items: items, ranked: r.ranked,
+          more: r.load != null ? null : Listing(r.title, (page) => _page(r, page))),
   ];
 
   /// What to show placeholders for while loading.
-  Iterable<FeedRow> get expected => rows.where((r) => !r.personal || _account != null);
+  Iterable<FeedRow> get expected =>
+      rows.where((r) => r.title.isNotEmpty && (!r.personal || _account != null));
 
-  bool get isEmpty => _items.values.every((l) => l.isEmpty);
+  bool get isEmpty => content.isEmpty;
 
   /// Titles for the large banner, best first.
-  List<MediaItem> get banner => _featured.isNotEmpty
-      ? _featured
-      : content.where((r) => !r.$1.series).firstOrNull?.$2.take(5).toList() ??
-            content.firstOrNull?.$2.take(5).toList() ??
-            const [];
+  List<MediaItem> get banner {
+    if (_site.featured.isNotEmpty) return _site.featured;
+    final films = rows.where((r) => !r.series).map((r) => _items[r] ?? const <MediaItem>[]);
+    final any = [...films, ...content.map((s) => s.items)];
+    return any.where((l) => l.isNotEmpty).firstOrNull?.take(5).toList() ?? const [];
+  }
+
+  Future<MediaPage> _page(FeedRow r, int page) =>
+      (r.series ? _series : _movies)(page: page, sort: r.sort, genre: r.genre);
 
   /// Null when the account changed meanwhile.
   Future<List<MediaItem>?> _load(FeedRow r) async {
     final account = _account;
-    if (r.personal && account == null) return const [];
+    if (r.site != null || r.personal && account == null) return const [];
     var items = const <MediaItem>[];
     try {
-      final custom = r.load;
-      items = custom != null
-          ? await custom()
-          : (await (r.series ? _series : _movies)(page: 1, sort: r.sort, genre: r.genre)).items;
+      items = await r.load?.call() ?? (await _page(r, 1)).items;
     } catch (e) {
       debugPrint('Row "${r.title}" failed: $e');
     }
     return r.personal && account != _account ? null : items;
   }
 
-  Future<List<MediaItem>> _loadFeatured() async {
+  Future<SiteHome?> _loadSite() async {
     try {
-      return await featured?.call() ?? const [];
+      return await site?.call();
     } catch (e) {
-      debugPrint('Banner failed: $e');
-      return const [];
+      debugPrint('Website rows failed: $e');
+      return null;
     }
   }
 
@@ -97,23 +111,22 @@ class HomeFeed extends ChangeNotifier {
     loading = true;
     error = null;
     notifyListeners();
-    final banner = _loadFeatured();
-    var loaded = await Future.wait(rows.map(_load));
-    if (loaded.every((l) => l == null || l.isEmpty)) {
+    var (loaded, home) = await (Future.wait(rows.map(_load)), _loadSite()).wait;
+    bool nothing() => home == null && loaded.every((l) => l == null || l.isEmpty);
+    if (nothing()) {
       await Future<void>.delayed(const Duration(seconds: 1));
-      loaded = await Future.wait(rows.map(_load));
+      (loaded, home) = await (Future.wait(rows.map(_load)), _loadSite()).wait;
     }
-    final featured = await banner;
     if (_disposed) return;
     loading = false;
-    if (loaded.every((l) => l == null || l.isEmpty)) {
+    if (nothing()) {
       // Keep showing what was there; a failed refresh shouldn't empty the page.
       error = S.current.failedLoadRecommendations;
     } else {
       _items = {
         for (final (i, r) in rows.indexed) r: loaded[i] ?? _items[r] ?? const [],
       };
-      if (featured.isNotEmpty) _featured = featured;
+      if (home != null) _site = home;
     }
     notifyListeners();
   }
