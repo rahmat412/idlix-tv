@@ -11,6 +11,8 @@ import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
 import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/catalog_page.dart';
+import 'package:idlix/mobile/detail_controller.dart';
+import 'package:idlix/mobile/detail_page.dart';
 import 'package:idlix/mobile/home_page.dart';
 import 'package:idlix/mobile/library_page.dart';
 import 'package:idlix/mobile/media_widgets.dart';
@@ -18,6 +20,7 @@ import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
 import 'package:idlix/ui/app_colors.dart';
 
+import '../fake_my_list_api.dart';
 import '../fake_progress_api.dart';
 import '../support.dart';
 import 'fake_video.dart';
@@ -66,6 +69,35 @@ void main() {
     await t.tap(find.byIcon(Icons.download));
     expect(opened, 1);
     expect(find.byIcon(Icons.refresh), findsOneWidget);
+  });
+
+  testWidgets('home shows My List even offline', (t) async {
+    useMyList(FakeMyListApi()..titles = titles('Saved', 2));
+    await _pump(t, HomePage(onOpenDownloads: () {}, feed: _feed(fail: true)));
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text(S.current.myList), findsOneWidget);
+    expect(find.text('Saved 1'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+  });
+
+  testWidgets('My List button saves to the account and says when it cannot', (t) async {
+    final api = FakeMyListApi();
+    useMyList(api);
+    await _pump(t, DetailPage(
+      const DetailArgs(contentType: 'movie', slug: 'film'),
+      controller: DetailController(
+        const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
+    await t.tap(find.text(S.current.myList));
+    await t.pump();
+    expect(api.sent, ['+f']);
+    expect(find.text(S.current.inMyList), findsOneWidget);
+    api.failing = true;
+    await t.tap(find.text(S.current.inMyList));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text(S.current.inMyList), findsOneWidget);
+    expect(find.text(S.current.myListNotChanged(null)), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('catalog loads the next page near the end', (t) async {

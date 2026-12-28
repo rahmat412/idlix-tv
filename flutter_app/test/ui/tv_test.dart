@@ -5,10 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/player_appearance.dart';
+import 'package:idlix/core/repository/my_list.dart';
 import 'package:idlix/core/store/player_appearance_store.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
 import 'package:idlix/tv/tv_appearance.dart';
+import 'package:idlix/l10n/strings.dart';
+import 'package:idlix/mobile/detail_controller.dart';
+import 'package:idlix/tv/tv_detail_page.dart';
 import 'package:idlix/tv/tv_media.dart';
 import 'package:idlix/tv/tv_search_page.dart';
 import 'package:idlix/tv/tv_settings_page.dart';
@@ -16,6 +20,7 @@ import 'package:idlix/tv/tv_shell.dart';
 import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
 
+import '../fake_my_list_api.dart';
 import '../support.dart';
 
 Future<void> _pumpTv(WidgetTester t, Widget home) async {
@@ -81,6 +86,44 @@ void main() {
     expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'right returns to the page');
     await _press(t, _down, 6);
     expect(_focused<TvPosterCard>()?.item.id, startsWith('action'), reason: 'stops at the end');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('home: My List can be reached, and used after its last title is gone', (t) async {
+    final api = FakeMyListApi()..titles = titles('Saved', 1);
+    useMyList(api);
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], feed: _feed(), myList: MyList.instance)
+        : const SizedBox()));
+    await t.pumpAndSettle();
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.title, 'Saved 1');
+    await MyList.instance.toggle(MyList.instance.value.single);
+    await t.pumpAndSettle();
+    expect(find.text(S.current.myList), findsNothing);
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>() ?? _focused<TvButton>(), isNotNull);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('detail: My List is next to Play and explains a full list', (t) async {
+    final api = FakeMyListApi();
+    useMyList(api);
+    await _pumpTv(t, TvDetailPage(series: false, slug: 'film', controller: DetailController(
+      const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
+    expect(_focused<TvButton>()?.icon, Icons.play_arrow);
+    await _press(t, _right);
+    expect(_focused<TvButton>()?.label, S.current.myList);
+    await _press(t, _ok);
+    expect((_focused<TvButton>()?.label, api.sent.last), (S.current.inMyList, '+f'));
+    await _press(t, _ok);
+    expect((_focused<TvButton>()?.label, api.sent.last), (S.current.myList, '-f'));
+    api.limit = 0;
+    await _press(t, _ok);
+    expect(find.text(S.current.myListNotChanged(0)), findsOneWidget);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, S.current.myList);
     expect(t.takeException(), isNull);
   });
 

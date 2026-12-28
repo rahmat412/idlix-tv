@@ -142,7 +142,7 @@ class ApiClient {
 
   Future<ApiResponse> patch(Uri uri, Json body) => _call('PATCH', uri, body: body);
 
-  Future<ApiResponse> delete(Uri uri) => _call('DELETE', uri);
+  Future<ApiResponse> delete(Uri uri, [Json? body]) => _call('DELETE', uri, body: body);
 
   Future<ApiResponse> _call(
     String method,
@@ -196,7 +196,9 @@ class ApiClient {
         final req = await http.openUrl(currentMethod, current);
         req.followRedirects = false;
         _applyHeaders(req, current, headers);
-        if (currentMethod == 'POST' || currentMethod == 'PATCH') {
+        if (currentMethod == 'POST' ||
+            currentMethod == 'PATCH' ||
+            (currentMethod == 'DELETE' && body != null)) {
           final bytes = utf8.encode(jsonEncode(body ?? const {}));
           req.headers.contentType = ContentType.json;
           req.contentLength = bytes.length;

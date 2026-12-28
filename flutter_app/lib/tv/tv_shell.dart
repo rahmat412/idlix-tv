@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../core/repository/my_list.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/update/update_manager.dart';
@@ -79,6 +80,7 @@ class _TvShellState extends State<TvShell> {
       _visited.add(t);
     });
     if (t == TvTab.home || t == TvTab.history) WatchHistorySync.instance.refresh();
+    if (t == TvTab.home) MyList.instance.refresh();
     _nodes[t]!.requestFocus();
   }
 
@@ -96,7 +98,8 @@ class _TvShellState extends State<TvShell> {
   }
 
   Widget _page(TvTab t) => widget.pageBuilder?.call(t) ?? switch (t) {
-    TvTab.home => TvFeedPage(tvHomeRows(), history: WatchHistoryStore.instance),
+    TvTab.home => TvFeedPage(tvHomeRows(),
+      history: WatchHistoryStore.instance, myList: MyList.instance),
     TvTab.search => const TvSearchPage(),
     TvTab.history => TvHistoryPage(onExplore: () => _select(TvTab.home)),
     TvTab.movies => TvFeedPage(tvMovieRows()),
