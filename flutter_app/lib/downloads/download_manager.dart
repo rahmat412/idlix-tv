@@ -256,7 +256,7 @@ class DownloadManager {
     update((i) => i.copyWith(
       status: DownloadStatus.completed, progressPercent: 100,
       downloadedSegments: segments.length, downloadedBytes: bytes,
-      localPlaylistPath: p.join(folder, 'playlist.m3u8'),
+      localPlaylistPath: p.posix.join(folder, 'playlist.m3u8'),
       completedAt: DateTime.now().millisecondsSinceEpoch, errorMessage: null,
     ));
   }
@@ -284,7 +284,7 @@ class DownloadManager {
     final file = File(p.join(dir.path, 'poster.jpg'));
     try {
       if (!await file.exists()) await _fetchFile(url, file, cdn: false);
-      update((i) => i.copyWith(localPosterPath: p.join(folder, 'poster.jpg')));
+      update((i) => i.copyWith(localPosterPath: p.posix.join(folder, 'poster.jpg')));
     } catch (_) {} // Cosmetic only.
   }
 
@@ -306,7 +306,7 @@ class DownloadManager {
           await _fetchFile(HlsParser.resolve(stream.hlsMasterUrl, sub.path, token), target, cdn: true);
         }
         out.add(SubtitleTrack(
-          lang: sub.lang, label: sub.label, path: p.join(folder, 'subtitles', name)));
+          lang: sub.lang, label: sub.label, path: p.posix.join(folder, 'subtitles', name)));
       } catch (_) {} // The video is still worth keeping.
     }
     return out;
