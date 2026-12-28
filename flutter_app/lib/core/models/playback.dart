@@ -129,6 +129,7 @@ class ResolvedPlayback {
     this.videoId = '',
     this.viewerTier = 'guest',
     this.maxHeight = 720,
+    this.issuedAt,
   });
   factory ResolvedPlayback.fromJson(Json j) => ResolvedPlayback(
     title: asString(j['title']),
@@ -138,13 +139,26 @@ class ResolvedPlayback {
     videoId: asString(j['videoId']),
     viewerTier: asString(j['viewerTier'], 'guest'),
     maxHeight: asInt(j['maxHeight'], 720),
+    issuedAt: DateTime.now(),
   );
-  ResolvedPlayback withSubtitles(List<SubtitleTrack> subs) => ResolvedPlayback(
-    title: title, hlsMasterUrl: hlsMasterUrl, subtitles: subs,
+  ResolvedPlayback _copy({
+    String? url, List<SubtitleTrack>? subs, DateTime? issuedAt,
+  }) => ResolvedPlayback(
+    title: title, hlsMasterUrl: url ?? hlsMasterUrl, subtitles: subs ?? subtitles,
     durationSec: durationSec, videoId: videoId, viewerTier: viewerTier,
-    maxHeight: maxHeight,
+    maxHeight: maxHeight, issuedAt: issuedAt ?? this.issuedAt,
   );
+  ResolvedPlayback withSubtitles(List<SubtitleTrack> subs) => _copy(subs: subs);
+
+  /// The same video under a newer address.
+  ResolvedPlayback withAddress(String url, DateTime issuedAt) =>
+      _copy(url: url, issuedAt: issuedAt);
+
   final String title, hlsMasterUrl, videoId, viewerTier;
   final List<SubtitleTrack> subtitles;
   final int durationSec, maxHeight;
+
+  /// When the CDN address was handed out. It is refused [addressLifetime] later.
+  final DateTime? issuedAt;
+  static const addressLifetime = Duration(minutes: 60);
 }

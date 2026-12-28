@@ -64,6 +64,7 @@ class S {
   String startingInSeconds(int a1) => _t('Starting in $a1 seconds', 'Memulai dalam $a1 detik');
   String get connectingToMedia => _t('Connecting to media server...', 'Menghubungkan ke server media...');
   String get securityVerification => _t('Security Verification', 'Verifikasi Keamanan');
+  String get keepingVideoGoing => _t('Keeping your video going', 'Menjaga video tetap berjalan');
   String get securityVerificationDesc => _t('Complete the security check below to start playback.', 'Selesaikan verifikasi keamanan di bawah untuk memulai pemutaran.');
   String verificationFailed(Object a1) => _t('Verification failed ($a1). Please try again.', 'Verifikasi gagal ($a1). Silakan coba lagi.');
   String get failedToPlay => _t('Failed to play video', 'Gagal memuat video');

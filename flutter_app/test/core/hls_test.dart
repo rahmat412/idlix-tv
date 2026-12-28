@@ -81,16 +81,19 @@ audio-only/index.m3u8
     late HttpClient client;
     late String base;
     final hits = <Uri>[];
+    var valid = 'tok', folder = '/';
 
     setUp(() async {
       hits.clear();
+      valid = 'tok';
+      folder = '/';
       client = HttpClient();
       cdn = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       base = 'http://127.0.0.1:${cdn.port}';
       cdn.listen((req) async {
         hits.add(req.uri);
         final res = req.response;
-        if (req.uri.queryParameters['t'] != 'tok') {
+        if (req.uri.queryParameters['t'] != valid || !req.uri.path.startsWith(folder)) {
           res.statusCode = 403;
         } else if (req.uri.path.endsWith('master.m3u8')) {
           res.write(master);
@@ -133,6 +136,37 @@ audio-only/index.m3u8
       for (final l in playlist.split('\n'))
         if (l.isNotEmpty && !l.startsWith('#')) Uri.parse(l),
     ];
+
+    test('an expired address is renewed under links the player already has', () async {
+      final s = await proxy.openSession('$base/v/master.m3u8?t=tok');
+      final (_, body, _) = await get(s.playbackUri());
+      final (_, playlist, _) = await get(links(body)[1]);
+      final segments = links(playlist);
+
+      // The CDN moves on: only the new token and folder work now.
+      valid = 'new';
+      folder = '/w/';
+      expect((await get(segments.first)).$1, 403);
+
+      var renewals = 0;
+      Future<bool>? running;
+      s.onRefused = () => running ??= Future(() {
+        renewals++;
+        s.adopt('$base/w/master.m3u8?t=new');
+        return true;
+      });
+      final results = await Future.wait(segments.map(get));
+      expect(results.map((r) => (r.$1, r.$2)), everyElement((200, '0123456789')));
+      expect(renewals, 1);
+      expect(hits.last.path, startsWith('/w/'));
+      expect((await get(links(body)[1])).$1, 200);
+      expect((await get(s.playbackUri())).$1, 200);
+
+      // Refused for another reason: passed on, not asked for again and again.
+      valid = 'gone';
+      s.onRefused = () async => false;
+      expect((await get(segments.first)).$1, 403);
+    });
 
     test('streams master, media and segments with the token attached', () async {
       final s = await proxy.openSession('$base/v/master.m3u8?t=tok');

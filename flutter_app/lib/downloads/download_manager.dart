@@ -124,7 +124,18 @@ class DownloadManager {
     }
 
     try {
-      await _download(_store.byId(id)!, cancel, update);
+      final started = DateTime.now();
+      try {
+        await _download(_store.byId(id)!, cancel, update);
+      } on HttpStatusException catch (e) {
+        // Addresses run out after an hour. Go on with a new one, but not when a
+        // fresh one is refused as well.
+        if (e.status != 403 || DateTime.now().difference(started) < const Duration(minutes: 5)) {
+          rethrow;
+        }
+        IdlixRepository.clearPlaybackCache();
+        await _download(_store.byId(id)!, cancel, update);
+      }
     } on CancelledException {
       // Status was already set by pause/remove.
     } catch (e) {

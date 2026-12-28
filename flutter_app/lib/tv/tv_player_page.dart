@@ -72,7 +72,8 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
     super.dispose();
   }
 
-  bool get _playable => _session.error == null && _session.challenge == null;
+  bool get _playable =>
+      _session.error == null && (_session.challenge == null || _session.renewing);
 
   void _onEngine() {
     if (!mounted) return;
@@ -273,7 +274,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
 
   List<Widget> _layers() {
     final s = S.current;
-    if (_session.challenge != null) return [VerificationOverlay(_session)];
+    if (!_playable && _session.challenge != null) return [VerificationOverlay(_session)];
     if (_session.error != null) return [_error(s)];
     if (_session.loading || !_ready) {
       return [
@@ -315,6 +316,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
       if (_panel == _Panel.position)
         TvPositionEditor(
           onClose: _closePanel, cues: _engine.cues.at(_engine.position.value)),
+      if (_session.challenge != null) VerificationOverlay(_session),
     ];
   }
 

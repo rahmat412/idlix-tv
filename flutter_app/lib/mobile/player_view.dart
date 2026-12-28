@@ -279,7 +279,7 @@ class _MobilePlayerViewState extends State<MobilePlayerView> {
           return Stack(fit: StackFit.expand, children: [_video(box), PlayerSubtitles(_engine)]);
         }
         final s = _session;
-        if (s.challenge != null) return VerificationOverlay(s);
+        if (s.challenge != null && !s.renewing) return VerificationOverlay(s);
         if (s.error != null) return _errorView(s.error!);
         if (s.isIdle) return _idleView();
         final size = box.biggest;
@@ -315,6 +315,7 @@ class _MobilePlayerViewState extends State<MobilePlayerView> {
           if (_feedback != null) _seekFeedback(),
           if (_drag == _DragKind.brightness || _drag == _DragKind.volume) _levelIndicator(),
           if (!playing || !_engine.isReady) _loadingView() else ..._overlays(),
+          if (s.challenge != null) VerificationOverlay(s),
         ]);
       }),
     ),

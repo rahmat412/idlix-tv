@@ -38,6 +38,11 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   static const _saveEveryMs = 5000;
   static const _nextCardMs = 90000;
 
+  // The CDN refuses an address after an hour. It is replaced with time to spare,
+  // since the viewer may have to complete a check for the new one.
+  static const _renewAfter = Duration(minutes: 50);
+  static const _renewRetry = Duration(minutes: 3);
+
   final position = ValueNotifier<int>(0);
   VideoPlayerController? controller;
   HlsSession? _hls;
@@ -48,7 +53,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   /// Set by the UI when it wants the display to match the video.
   bool _fullscreen = false;
 
-  ResolvedPlayback? _opened;
+  /// [PlaybackSession.streamId] of what is open; 0 is nothing.
+  int _openedId = 0;
+  DateTime? _renewTriedAt;
 
   /// Belongs to [controller]; the session may already have moved on.
   PlaybackTarget? _openedTarget;
@@ -95,8 +102,10 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   void _sync() {
     if (_disposed) return;
     final stream = session.stream;
-    if (stream?.hlsMasterUrl != _opened?.hlsMasterUrl) {
-      _opened = stream;
+    final id = stream == null ? 0 : session.streamId;
+    if (id != _openedId) {
+      _openedId = id;
+      _renewTriedAt = null;
       if (stream == null) {
         unawaited(_close());
       } else {
@@ -141,8 +150,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _open(ResolvedPlayback stream, int startMs, {bool play = true}) async {
+    final id = _openedId;
     await _close();
-    if (_disposed || session.stream?.hlsMasterUrl != stream.hlsMasterUrl) return;
+    if (_disposed || _openedId != id) return;
     final generation = ++_generation;
     _ended = false;
     _openedTarget = session.target;
@@ -151,6 +161,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final hls = _hls = await HlsProxy.instance.openSession(stream.hlsMasterUrl);
       if (generation != _generation) return hls.close();
+      hls.onRefused = _renew;
       unawaited(hls.loadMaster().then((m) {
         if (generation != _generation) return;
         master = m;
@@ -208,6 +219,30 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     await _reload();
   }
 
+  // Address renewal --------------------------------------------------------
+
+  /// Swaps in a newer address underneath the player.
+  Future<bool> _renew() async {
+    // A refusal this early is not about age, and asking again would not help.
+    if (session.addressAge < const Duration(minutes: 5)) return false;
+    final id = _openedId;
+    _renewTriedAt = PlaybackSession.now();
+    final url = await session.renewAddress();
+    if (url == null || id != _openedId) return false;
+    _hls?.adopt(url);
+    return true;
+  }
+
+  void _renewIfDue() {
+    final age = session.addressAge;
+    if (age < _renewAfter || session.renewing) return;
+    final left = Duration(milliseconds: (durationMs - position.value) ~/ speed);
+    if (age + left < ResolvedPlayback.addressLifetime - const Duration(minutes: 2)) return;
+    final tried = _renewTriedAt;
+    if (tried != null && PlaybackSession.now().difference(tried) < _renewRetry) return;
+    unawaited(_renew());
+  }
+
   // Playback ---------------------------------------------------------------
 
   void _onValue() {
@@ -215,6 +250,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (v == null || _disposed) return;
     if (v.hasError) {
       debugPrint('Player error: ${v.errorDescription}');
+      // Most likely the address ran out, for example after a long pause: start
+      // again where it stopped.
+      if (session.addressAge > _renewAfter) return unawaited(session.retry());
       return session.playbackFailed(S.current.loadingError);
     }
     if (!v.isInitialized) return;
@@ -222,7 +260,10 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     final settled = _seeksPending == 0;
     if (settled) {
       position.value = v.position.inMilliseconds;
-      if ((position.value - _lastSavedMs).abs() >= _saveEveryMs) saveProgress();
+      if ((position.value - _lastSavedMs).abs() >= _saveEveryMs) {
+        saveProgress();
+        if (v.isPlaying) _renewIfDue();
+      }
     }
 
     final shape = (
@@ -258,6 +299,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       _ended = false;
       await seekTo(0);
     }
+    _renewIfDue();
     await controller?.play();
     await _applySpeed();
   }

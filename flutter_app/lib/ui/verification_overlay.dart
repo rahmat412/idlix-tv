@@ -11,7 +11,8 @@ import '../playback/playback_session.dart';
 import 'app_colors.dart';
 
 /// Shows the server's Cloudflare Turnstile widget. The viewer completes the
-/// check themselves; its token then unlocks playback.
+/// check themselves; its token then unlocks playback. While a video is already
+/// playing it is a small card in the corner instead of covering everything.
 class VerificationOverlay extends StatefulWidget {
   const VerificationOverlay(this.session, {super.key});
   final PlaybackSession session;
@@ -23,7 +24,9 @@ class VerificationOverlay extends StatefulWidget {
 class _VerificationOverlayState extends State<VerificationOverlay> {
   late final VerificationChallenge _challenge = widget.session.challenge!;
   late final WebViewController _web;
+  late final bool _small = widget.session.renewing;
   String? _error;
+  bool _placed = false;
 
   @override
   void initState() {
@@ -32,8 +35,10 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('IdlixTurnstile', onMessageReceived: _onMessage)
       ..setNavigationDelegate(NavigationDelegate(
+        onPageFinished: (_) => _placeWidget(),
+        onHttpError: (_) {}, // Must be set: the Windows web view calls it blindly.
         onWebResourceError: (e) {
-          if (e.isForMainFrame ?? false) _fail('webview_error_${e.errorCode}');
+          if (e.isForMainFrame ?? Platform.isWindows) _fail('webview_error_${e.errorCode}');
         },
       ));
     // Not available on macOS; the page paints the same colour itself.
@@ -43,12 +48,27 @@ class _VerificationOverlayState extends State<VerificationOverlay> {
 
   Future<void> _load() async {
     final origin = Uri.parse(_challenge.originUrl);
+    if (Platform.isWindows) {
+      // Its web view cannot show our HTML under the site's address, so it opens
+      // the address itself and [_placeWidget] puts the same HTML there.
+      _placed = false;
+      return _web.loadRequest(origin.resolve('/__idlix_verify'));
+    }
     await WebViewCookieManager().setCookie(WebViewCookie(
       name: 'did', value: ApiClient.instance.deviceId, domain: origin.host));
     await _web.loadHtmlString(
       _page(_challenge.siteKey, _challenge.action),
       baseUrl: origin.resolve('/__idlix_verify').toString(),
     );
+  }
+
+  Future<void> _placeWidget() async {
+    if (!Platform.isWindows || _placed) return;
+    _placed = true;
+    final did = jsonEncode('did=${ApiClient.instance.deviceId};path=/;secure');
+    final html = jsonEncode(_page(_challenge.siteKey, _challenge.action));
+    await _web.runJavaScript('document.cookie=$did;'
+        'document.open();document.write($html);document.close();');
   }
 
   void _onMessage(JavaScriptMessage message) {
@@ -103,9 +123,46 @@ window.onTurnstileReady = function () {
 </html>
 ''';
 
+  Widget _card(S s) => Align(
+    alignment: Alignment.bottomRight,
+    child: SafeArea(
+      minimum: const EdgeInsets.all(12),
+      child: SingleChildScrollView(
+        child: Container(
+          width: 324,
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A1A),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF333333)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  _error == null ? s.keepingVideoGoing : s.verificationFailed(_error!),
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
+              if (_error != null)
+                IconButton(
+                  tooltip: s.tryAgain, onPressed: _retry,
+                  icon: const Icon(Icons.refresh, size: 18)),
+              IconButton(
+                tooltip: s.cancel,
+                onPressed: () => widget.session.answerChallenge(null),
+                icon: const Icon(Icons.close, size: 18)),
+            ]),
+            SizedBox(width: 300, height: 66, child: WebViewWidget(controller: _web)),
+          ]),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = S.current;
+    if (_small) return _card(s);
     return ColoredBox(
       color: const Color(0xD2000000),
       child: Center(

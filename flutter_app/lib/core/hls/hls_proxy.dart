@@ -14,13 +14,45 @@ typedef UpstreamOpen = Future<HttpClientResponse> Function(Uri uri, Map<String, 
 
 /// One playable stream exposed on the loopback server.
 class HlsSession {
-  HlsSession._(this._proxy, this.id, this.masterUrl, this._localDir)
-    : _token = HlsParser.tokenQuery(masterUrl);
+  HlsSession._(this._proxy, this.id, this._masterUrl, this._localDir)
+    : _token = HlsParser.tokenQuery(_masterUrl);
 
   final HlsProxy _proxy;
-  final String id, masterUrl;
+  final String id;
   final Directory? _localDir;
-  final String _token;
+  String _masterUrl, _token;
+  final _retired = <(String, String)>[];
+
+  String get masterUrl => _masterUrl;
+
+  /// Called when the CDN refuses the address. Resolves to whether [adopt] was
+  /// given a new one, in which case the request is repeated.
+  Future<bool> Function()? onRefused;
+
+  /// Continues the same video under a newer address. The player keeps the links
+  /// it already has; [_current] brings them up to date as they are used.
+  void adopt(String url) {
+    if (isLocal || url == _masterUrl) return;
+    _retired.add((_folder(_masterUrl), _token));
+    _masterUrl = url;
+    _token = HlsParser.tokenQuery(url);
+  }
+
+  static String _folder(String url) {
+    final path = url.substringBefore('?');
+    return path.substring(0, path.lastIndexOf('/') + 1);
+  }
+
+  String _current(String url) {
+    for (final (folder, token) in _retired) {
+      if (token.isEmpty || !url.contains(token)) continue;
+      final fresh = url.replaceFirst(token, _token);
+      return fresh.startsWith(folder)
+          ? _folder(_masterUrl) + fresh.substring(folder.length)
+          : fresh;
+    }
+    return url;
+  }
 
   bool get isLocal => _localDir != null;
 
@@ -43,7 +75,7 @@ class HlsSession {
       return HlsParser.parseMaster(
         await File.fromUri(Uri.parse(masterUrl)).readAsString(), masterUrl, '');
     }
-    final (text, url) = await _proxy._fetchText(masterUrl);
+    final (text, url) = await _proxy._fetchText(this, masterUrl);
     return HlsParser.parseMaster(text, url, _token);
   }
 
@@ -120,7 +152,7 @@ class HlsProxy {
           case 'playlist':
             await _servePlaylist(session, _decode(parts[3]), req);
           case 'media':
-            await _serveMedia(_decode(parts[3]), req);
+            await _serveMedia(session, _decode(parts[3]), req);
           case 'local':
             await _serveLocal(session, parts.skip(3).toList(), req);
           default:
@@ -153,8 +185,31 @@ class HlsProxy {
   String _link(HlsSession s, String kind, String url, String ext) =>
       '${_base(s.id)}/$kind/${_encode(url, ext)}';
 
-  Future<(String, String)> _fetchText(String url) async {
-    final res = await _open(Uri.parse(url), const {});
+  static const _refusals = {
+    HttpStatus.unauthorized, HttpStatus.forbidden, HttpStatus.gone,
+  };
+
+  /// Opens [url] and returns it as it was finally requested. An address that has
+  /// expired is renewed once, while the player waits.
+  Future<(HttpClientResponse, String)> _request(
+    HlsSession s, String url, Map<String, String> headers,
+  ) async {
+    final used = s.masterUrl;
+    var target = s._current(url);
+    var res = await _open(Uri.parse(target), headers);
+    if (_refusals.contains(res.statusCode) && s.onRefused != null) {
+      // Another request may have renewed it in the meantime.
+      if (s.masterUrl != used || await s.onRefused!()) {
+        await res.drain<void>();
+        target = s._current(url);
+        res = await _open(Uri.parse(target), headers);
+      }
+    }
+    return (res, target);
+  }
+
+  Future<(String, String)> _fetchText(HlsSession s, String requested) async {
+    final (res, url) = await _request(s, requested, const {});
     if (res.statusCode != 200) {
       await res.drain<void>();
       throw HttpStatusException(res.statusCode);
@@ -169,7 +224,7 @@ class HlsProxy {
   }
 
   Future<void> _serveMaster(HlsSession s, HttpRequest req) async {
-    final (text, url) = await _fetchText(s.masterUrl);
+    final (text, url) = await _fetchText(s, s.masterUrl);
     if (!HlsParser.isMaster(text)) {
       return _sendPlaylist(req, _rewriteMedia(s, text, url));
     }
@@ -179,7 +234,7 @@ class HlsProxy {
   }
 
   Future<void> _servePlaylist(HlsSession s, String target, HttpRequest req) async {
-    final (text, url) = await _fetchText(target);
+    final (text, url) = await _fetchText(s, target);
     return _sendPlaylist(req, _rewriteMedia(s, text, url));
   }
 
@@ -266,9 +321,9 @@ class HlsProxy {
     _contentTypes[p.extension(path)] ?? 'application/octet-stream',
   );
 
-  Future<void> _serveMedia(String url, HttpRequest req) async {
+  Future<void> _serveMedia(HlsSession s, String url, HttpRequest req) async {
     final range = req.headers.value(HttpHeaders.rangeHeader);
-    final upstream = await _open(Uri.parse(url), {
+    final (upstream, _) = await _request(s, url, {
       HttpHeaders.acceptEncodingHeader: 'identity',
       HttpHeaders.rangeHeader: ?range,
     });

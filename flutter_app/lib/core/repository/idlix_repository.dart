@@ -52,7 +52,8 @@ class IdlixRepository {
   IdlixRepository._();
   static final instance = IdlixRepository._();
 
-  static const _cacheTtl = Duration(minutes: 60);
+  /// Well within [ResolvedPlayback.addressLifetime], so there is time left to use it.
+  static const _cacheTtl = Duration(minutes: 30);
   static final _cache = <String, (ResolvedPlayback, DateTime)>{};
   static void clearPlaybackCache() => _cache.clear();
 
@@ -223,6 +224,7 @@ class IdlixRepository {
       videoId: claim.videoId,
       viewerTier: claim.viewerTier,
       maxHeight: claim.maxHeight,
+      issuedAt: DateTime.now(),
     );
   }
 

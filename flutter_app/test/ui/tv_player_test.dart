@@ -18,6 +18,7 @@ import 'fake_video.dart';
 
 void main() {
   late FakeVideo video;
+  var resolved = 0;
 
   // Started here so that its timers belong to no test's fake clock.
   setUpAll(() async {
@@ -26,6 +27,7 @@ void main() {
   });
 
   setUp(() async {
+    resolved = 0;
     await resetStores();
     VideoPlayerPlatform.instance = video = FakeVideo();
   });
@@ -56,9 +58,9 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final session = PlaybackSession(sources: PlaybackSources(
-      resolve: (_, _, _, _) async => const ResolvedPlayback(
-        hlsMasterUrl: 'http://127.0.0.1:9/master.m3u8',
-        subtitles: [
+      resolve: (_, _, _, _) async => ResolvedPlayback(
+        hlsMasterUrl: 'http://127.0.0.1:9/master.m3u8?t=${++resolved}',
+        subtitles: const [
           SubtitleTrack(lang: 'en', label: 'English', path: 'http://127.0.0.1:9/en.vtt'),
           SubtitleTrack(lang: 'id', label: 'Indonesia', path: 'http://127.0.0.1:9/id.vtt'),
         ]),
@@ -100,6 +102,56 @@ void main() {
     expect(video.log, isNot(contains('seek 0')));
     expect(video.log, contains('play'));
     await t.pump(const Duration(seconds: 2));
+  });
+
+  group('an address lasts an hour', () {
+    late DateTime clock;
+    setUp(() {
+      clock = DateTime(2026);
+      PlaybackSession.now = () => clock;
+      video.length = const Duration(minutes: 105);
+    });
+    tearDown(() => PlaybackSession.now = DateTime.now);
+
+    Future<void> watch(WidgetTester t, Duration d) async {
+      clock = clock.add(d);
+      video.at += d;
+      await settle(t, 600);
+      await settle(t, 600);
+    }
+
+    testWidgets('it is replaced before that, while the video goes on', (t) async {
+      final session = await open(t);
+      await watch(t, const Duration(minutes: 49));
+      expect(resolved, 1);
+      await watch(t, const Duration(minutes: 2));
+      expect((resolved, video.opened, video.playing), (2, 1, true));
+      expect(session.stream?.hlsMasterUrl, endsWith('t=2'));
+      await watch(t, const Duration(minutes: 5));
+      expect(resolved, 2);
+      // The rest fits in the new hour.
+      await watch(t, const Duration(minutes: 46));
+      expect(resolved, 2);
+      await t.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('after a longer pause playback starts again where it was', (t) async {
+      final session = await open(t);
+      await watch(t, const Duration(minutes: 30));
+      clock = clock.add(const Duration(hours: 3));
+      video.log.clear();
+      video.events.addError(PlatformException(code: 'VideoError', message: '403'));
+      for (var i = 0; i < 6; i++) {
+        await settle(t);
+      }
+      expect((session.error, resolved, video.opened, video.playing), (null, 2, 2, true));
+      expect(video.log.first, 'seek 1800');
+      // A fresh address that fails is a real problem and is shown.
+      video.events.addError(PlatformException(code: 'VideoError', message: 'broken'));
+      await settle(t);
+      expect((session.error != null, resolved), (true, 2));
+      await t.pump(const Duration(seconds: 5));
+    });
   });
 
   testWidgets('subtitle panel opens from the controls, selects and returns', (t) async {

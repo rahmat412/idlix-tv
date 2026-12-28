@@ -140,6 +140,23 @@ class PlaybackSession extends ChangeNotifier {
   ResolvedPlayback? stream;
   int startPositionMs = 0;
 
+  /// Changes whenever a different video has to be opened, but not when [stream]
+  /// only got a newer address.
+  int streamId = 0;
+  Future<String?>? _renewal;
+
+  /// A newer address is on its way while playback goes on.
+  bool get renewing => _renewal != null;
+
+  /// Replaced in tests.
+  static DateTime Function() now = DateTime.now;
+
+  /// How long ago the current address was handed out.
+  Duration get addressAge {
+    final issued = offline ? null : stream?.issuedAt;
+    return issued == null ? Duration.zero : now().difference(issued);
+  }
+
   NextEpisode? next;
   bool nextDismissed = false;
 
@@ -161,6 +178,7 @@ class PlaybackSession extends ChangeNotifier {
 
   void _abort() {
     _cancel.cancel();
+    _renewal = null;
     answerChallenge(null);
   }
 
@@ -226,7 +244,8 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   void _ready(ResolvedPlayback s, {bool isOffline = false}) {
-    stream = s;
+    stream = s.issuedAt == null ? s.withAddress(s.hlsMasterUrl, now()) : s;
+    streamId++;
     offline = isOffline;
     loading = false;
     subtitle = SubtitleTrack.pickDefault(s.subtitles, LocaleHelper.preferredLanguage);
@@ -249,6 +268,36 @@ class PlaybackSession extends ChangeNotifier {
     if (t == null) return;
     IdlixRepository.clearPlaybackCache();
     await play(t);
+  }
+
+  /// Gets a newer address for the video that is playing, without interrupting it.
+  /// Null when that did not work; the old address may still be good for a while.
+  Future<String?> renewAddress() {
+    final running = _renewal;
+    if (running != null) return running;
+    late final Future<String?> renewal;
+    return _renewal = renewal = _renewAddress().whenComplete(() {
+      if (identical(_renewal, renewal)) _renewal = null;
+      notifyListeners();
+    });
+  }
+
+  Future<String?> _renewAddress() async {
+    final t = target;
+    final cancel = _cancel;
+    if (t == null || stream == null || offline) return null;
+    await null; // [renewing] has to be set before a check is asked for.
+    IdlixRepository.clearPlaybackCache();
+    try {
+      final fresh = await _sources.resolve(t, (_) {}, (c) => _verify(c, cancel), cancel);
+      final current = stream;
+      if (cancel.isCancelled || current == null || fresh.hlsMasterUrl.isBlank) return null;
+      stream = current.withAddress(fresh.hlsMasterUrl, fresh.issuedAt ?? now());
+      return fresh.hlsMasterUrl;
+    } catch (e) {
+      debugPrint('Address not renewed: ${e.runtimeType}');
+      return null;
+    }
   }
 
   void stop() {

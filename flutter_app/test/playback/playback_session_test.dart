@@ -64,6 +64,59 @@ void main() {
     expect(s.target?.contentId, 'm2');
   });
 
+  group('address renewal', () {
+    late DateTime clock;
+    setUp(() {
+      clock = DateTime(2026);
+      PlaybackSession.now = () => clock;
+    });
+    tearDown(() => PlaybackSession.now = DateTime.now);
+
+    test('swaps the address without opening another video', () async {
+      var calls = 0;
+      final s = PlaybackSession(sources: _sources(
+        resolve: (_) async => ResolvedPlayback(hlsMasterUrl: 'https://x/${++calls}')));
+      addTearDown(s.dispose);
+      await s.play(_movie);
+      final id = s.streamId;
+      clock = clock.add(const Duration(minutes: 50));
+      expect(s.addressAge, const Duration(minutes: 50));
+
+      final both = [s.renewAddress(), s.renewAddress()];
+      expect(s.renewing, isTrue);
+      expect(await Future.wait(both), ['https://x/2', 'https://x/2']);
+      expect((s.renewing, s.streamId, s.addressAge), (false, id, Duration.zero));
+      expect((s.stream?.hlsMasterUrl, s.error, s.loading), ('https://x/2', null, false));
+    });
+
+    test('a failed renewal leaves the video alone', () async {
+      var calls = 0;
+      final s = PlaybackSession(sources: _sources(resolve: (_) async =>
+          ++calls == 1 ? const ResolvedPlayback(hlsMasterUrl: 'one') : throw StateError('no')));
+      addTearDown(s.dispose);
+      await s.play(_movie);
+      expect(await s.renewAddress(), isNull);
+      expect((s.stream?.hlsMasterUrl, s.error, s.renewing), ('one', null, false));
+    });
+
+    test('starting another title drops a renewal under way', () async {
+      final slow = Completer<ResolvedPlayback>();
+      var calls = 0;
+      final s = PlaybackSession(sources: _sources(resolve: (t) => ++calls == 2
+          ? slow.future
+          : Future.value(ResolvedPlayback(hlsMasterUrl: t.contentId))));
+      addTearDown(s.dispose);
+      await s.play(_movie);
+      final renewal = s.renewAddress();
+      await Future<void>.delayed(Duration.zero);
+      await s.play(const PlaybackTarget(contentId: 'm2', contentType: 'movie', title: 'Two'));
+      expect(s.renewing, isFalse);
+      slow.complete(const ResolvedPlayback(hlsMasterUrl: 'late'));
+      expect(await renewal, isNull);
+      expect(s.stream?.hlsMasterUrl, 'm2');
+    });
+  });
+
   test('failure is reported and retry recovers', () async {
     var calls = 0;
     final s = PlaybackSession(sources: _sources(resolve: (_) async =>
