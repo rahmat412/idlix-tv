@@ -332,7 +332,6 @@ void main() {
       await t.tap(find.byTooltip(s.newestFirst));
       await t.pump();
       expect([for (final e in c.listedEpisodes) e.id], ['s1e3', 's1e2', 's1e1']);
-      expect(c.upcoming.first.id, 's1e2');
       await see(find.textContaining('${s.date(DateTime(2026, 12, 3))} • ★ 8.0'));
 
       await see(find.text('9.1/10'));

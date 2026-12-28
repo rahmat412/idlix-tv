@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../core/models/catalog.dart';
 import '../core/player/player_helpers.dart';
 import '../core/store/auth_session_store.dart';
 import '../core/store/player_appearance_store.dart';
@@ -20,10 +21,11 @@ import '../ui/verification_overlay.dart';
 import 'scrub.dart';
 import 'tv_account_page.dart';
 import 'tv_appearance.dart';
+import 'tv_episode_panel.dart';
 import 'tv_subtitle_panel.dart';
 import 'tv_widgets.dart';
 
-enum _Panel { none, subtitles, speed, volume, position }
+enum _Panel { none, episodes, subtitles, speed, volume, position }
 
 class TvPlayerPage extends StatefulWidget {
   const TvPlayerPage(this.target, {super.key, this.session});
@@ -132,6 +134,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
     }
     // Notifies at once, so not from the panel's own build.
     if (p == _Panel.subtitles) _session.subdl.ensureSearched();
+    if (p == _Panel.episodes) _session.episodes.open();
     setState(() => _panel = p);
   }
 
@@ -142,6 +145,14 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
     _show();
   }
 
+  void _playEpisode(Episode e) {
+    final change = !_session.episodes.isCurrent(e);
+    _closePanel();
+    if (!change) return;
+    _hideControls();
+    _session.episodes.play(e);
+  }
+
   void _back() {
     switch (_panel) {
       // The editor asks about unsaved changes and closes itself.
@@ -149,7 +160,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
       case _Panel.subtitles:
         if (!(_panelKey.currentState?.back() ?? false)) _closePanel();
         return;
-      case _Panel.speed || _Panel.volume: return _closePanel();
+      case _Panel.episodes || _Panel.speed || _Panel.volume: return _closePanel();
       case _Panel.none:
     }
     if (_nextCard) return _session.dismissNext();
@@ -314,6 +325,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
         TvSubtitlePanel(
           key: _panelKey, session: _session, onClose: _closePanel,
           onEditPosition: () => _openPanel(_Panel.position)),
+      if (_panel == _Panel.episodes) TvEpisodePanel(_session.episodes, onPick: _playEpisode),
       if (_panel == _Panel.speed) _speed(s),
       if (_panel == _Panel.volume) _volume(s),
       if (_panel == _Panel.position)
@@ -371,6 +383,10 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
                 label: 'Sub: ${subtitle == null ? 'OFF' : subtitleLabel(subtitle)}',
                 icon: Icons.subtitles, selected: subtitle != null,
                 onPressed: () => _openPanel(_Panel.subtitles))),
+            if (_session.episodes.available)
+              TvButton(
+                label: s.episodes, icon: Icons.playlist_play,
+                onPressed: () => _openPanel(_Panel.episodes)),
             TvButton(
               label: PlaybackSpeed.format(_engine.speed), icon: Icons.speed,
               onPressed: () => _openPanel(_Panel.speed)),

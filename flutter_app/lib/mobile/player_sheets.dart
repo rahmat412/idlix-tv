@@ -9,12 +9,6 @@ import '../playback/volume_boost.dart';
 import '../ui/app_colors.dart';
 import 'player_view.dart';
 
-class UpNextEntry {
-  const UpNextEntry(this.label, this.onPlay);
-  final String label;
-  final VoidCallback onPlay;
-}
-
 Future<T?> showPlayerSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<T>(
       context: context,
@@ -315,25 +309,3 @@ class _ParsedFieldState<T extends Object> extends State<_ParsedField<T>> {
     ],
   );
 }
-
-Future<void> showUpNext(BuildContext context, List<UpNextEntry> entries) =>
-    showPlayerSheet(context, (context) => Column(mainAxisSize: MainAxisSize.min, children: [
-      Align(alignment: Alignment.centerLeft, child: SheetHeader(S.current.upNext)),
-      Flexible(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 20),
-          children: [
-            for (final e in entries)
-              ListTile(
-                leading: const Icon(Icons.play_circle_outline),
-                title: Text(e.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-                onTap: () {
-                  Navigator.pop(context);
-                  e.onPlay();
-                },
-              ),
-          ],
-        ),
-      ),
-    ]));

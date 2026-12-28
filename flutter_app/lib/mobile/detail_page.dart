@@ -25,7 +25,6 @@ import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'listing_page.dart';
 import 'media_widgets.dart';
-import 'player_sheets.dart';
 import 'player_view.dart';
 import 'position_editor_layer.dart';
 
@@ -152,11 +151,6 @@ class _DetailPageState extends State<DetailPage> {
       title: _c.title.orNull ?? _c.session.target?.historyTitle ?? _c.session.target?.title ?? '',
       subtitle: _c.session.target?.episodeTitle,
       onPrevious: prev == null ? null : () => _c.playEpisode(prev),
-      upNext: [
-        for (final u in _c.upcoming)
-          UpNextEntry(
-            'S${_c.season}E${u.episodeNumber} — ${u.name}', () => _c.playEpisode(u)),
-      ],
     );
   }
 

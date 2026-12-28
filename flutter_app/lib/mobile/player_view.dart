@@ -16,6 +16,7 @@ import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/subtitle_overlay.dart';
 import '../ui/verification_overlay.dart';
+import 'episode_sheet.dart';
 import 'player_sheets.dart';
 import 'send_to_tv_sheet.dart';
 import 'subtitle_sheet.dart';
@@ -49,7 +50,6 @@ class MobilePlayerView extends StatefulWidget {
     this.title = '',
     this.subtitle,
     this.onPrevious,
-    this.upNext = const [],
   });
 
   final PlayerEngine engine;
@@ -58,7 +58,6 @@ class MobilePlayerView extends StatefulWidget {
   final String? previewImage, subtitle;
   final String title;
   final VoidCallback? onPrevious;
-  final List<UpNextEntry> upNext;
 
   @override
   State<MobilePlayerView> createState() => _MobilePlayerViewState();
@@ -524,9 +523,9 @@ class _MobilePlayerViewState extends State<MobilePlayerView> {
                     _icon(Icons.skip_previous, s.previousEpisode, widget.onPrevious),
                   _icon(Icons.schedule, s.jumpToTime,
                     () => _open(() => showJumpToTime(context, _engine))),
-                  if (widget.upNext.isNotEmpty)
-                    _icon(Icons.playlist_play, s.upNext,
-                      () => _open(() => showUpNext(context, widget.upNext))),
+                  if (_session.episodes.available)
+                    _icon(Icons.playlist_play, s.episodes,
+                      () => _open(() => showEpisodes(context, _session.episodes))),
                 ]),
               ]),
             ),

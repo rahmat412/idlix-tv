@@ -14,6 +14,7 @@ import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/playback/volume_boost.dart';
+import 'package:idlix/tv/tv_episode_panel.dart';
 import 'package:idlix/tv/tv_player_page.dart';
 import 'package:idlix/tv/tv_subtitle_panel.dart';
 import 'package:idlix/tv/tv_widgets.dart';
@@ -61,6 +62,7 @@ void main() {
   Future<PlaybackSession> open(WidgetTester t, [
     PlaybackTarget target = const PlaybackTarget(
       contentId: 'm', contentType: 'movie', title: 'Film'),
+    List<Season> seasons = const [Season(seasonNumber: 1)],
   ]) async {
     t.view.physicalSize = const Size(960, 540);
     t.view.devicePixelRatio = 1;
@@ -73,9 +75,14 @@ void main() {
           SubtitleTrack(lang: 'en', label: 'English', path: 'http://127.0.0.1:9/en.vtt'),
           SubtitleTrack(lang: 'id', label: 'Indonesia', path: 'http://127.0.0.1:9/id.vtt'),
         ]),
-      seriesDetail: (_) async => const SeriesDetail(
-        title: 'Show', slug: 'show', seasons: [Season(seasonNumber: 1)],
-        defaultSeason: Season(seasonNumber: 1, episodes: [
+      episodeDetail: (_, season, _) async => EpisodeResponse(
+        season: Season(seasonNumber: season, episodes: [
+          for (var n = 1; n <= 30; n++)
+            Episode(id: 's${season}e$n', episodeNumber: n, name: 'Part $n'),
+        ])),
+      seriesDetail: (_) async => SeriesDetail(
+        title: 'Show', slug: 'show', seasons: seasons,
+        defaultSeason: const Season(seasonNumber: 1, episodes: [
           Episode(id: 'e1', episodeNumber: 1, name: 'One'),
           Episode(id: 'e2', episodeNumber: 2, name: 'Two'),
         ])),
@@ -294,6 +301,91 @@ void main() {
     expect((video.opened, video.playing), (2, true));
     expect(session.next, isNull);
     expect(find.text(S.current.playNextEpisode), findsNothing);
+  });
+
+  group('episode list', () {
+    const seasons = [Season(seasonNumber: 1), Season(seasonNumber: 2)];
+
+    String? row() => (FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EpisodeRow>())?.episode.id;
+
+    Future<void> openList(WidgetTester t) async {
+      await press(t, LogicalKeyboardKey.arrowRight, 4);
+      expect(button(), S.current.episodes);
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+    }
+
+    testWidgets('starts at this episode and plays one of another season', (t) async {
+      final session = await open(t, episode, seasons);
+      await openList(t);
+      expect(row(), 'e1');
+      await press(t, LogicalKeyboardKey.arrowUp);
+      expect(button(), 'Season 1');
+      await press(t, LogicalKeyboardKey.arrowRight);
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+      expect(button(), 'Season 2');
+      await press(t, LogicalKeyboardKey.arrowDown, 2);
+      expect(row(), 's2e2');
+      await press(t, LogicalKeyboardKey.select);
+      for (var i = 0; i < 6; i++) {
+        await settle(t);
+      }
+      expect((session.target?.contentId, session.error), ('s2e2', null));
+      expect((video.opened, video.playing), (2, true));
+      expect(find.byType(TvEpisodePanel), findsNothing);
+      expect(button(), 'Pause');
+    });
+
+    testWidgets('opens far down a long season', (t) async {
+      await open(t, const PlaybackTarget(
+        contentId: 's2e25', contentType: 'episode', title: 'Show', slug: 'show',
+        season: 2, episode: 25), seasons);
+      await openList(t);
+      expect(row(), 's2e25');
+      await press(t, LogicalKeyboardKey.arrowUp);
+      expect(row(), 's2e24');
+      for (var i = 0; i < 24; i++) {
+        await press(t, LogicalKeyboardKey.arrowUp);
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      expect(button(), 'Season 2');
+    });
+
+    testWidgets('quick presses never leave the list halfway', (t) async {
+      await open(t, const PlaybackTarget(
+        contentId: 's2e25', contentType: 'episode', title: 'Show', slug: 'show',
+        season: 2, episode: 25), seasons);
+      await openList(t);
+      while (row() != 's2e1') {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await t.pump(const Duration(milliseconds: 16));
+        expect(row(), isNotNull);
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.pump();
+      expect(button(), 'Season 2');
+    });
+
+    testWidgets('back and this episode return to the video', (t) async {
+      final session = await open(t, episode, seasons);
+      await openList(t);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(TvEpisodePanel), findsNothing);
+      expect(button(), 'Pause');
+      await openList(t);
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+      expect(find.byType(TvEpisodePanel), findsNothing);
+      expect((video.opened, session.target?.contentId), (1, 'e1'));
+    });
+
+    testWidgets('films do not offer it', (t) async {
+      await open(t);
+      expect(find.text(S.current.episodes), findsNothing);
+    });
   });
 
   testWidgets('scrubbing back after the end does not skip to the next episode', (t) async {

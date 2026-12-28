@@ -45,6 +45,15 @@ class DownloadStore extends ValueNotifier<List<DownloadItem>> {
             .where((i) => i.slug.equalsIgnoreCase(slug) || i.contentId.equalsIgnoreCase(slug))
             .toList();
 
+  /// The downloaded episodes of a series, in viewing order.
+  List<DownloadItem> playableEpisodes(String slug) => [
+    for (final d in bySlug(slug))
+      if (d.contentType == 'episode' && d.isPlayableOffline) d,
+  ]..sort((a, b) {
+      final s = (a.seasonNumber ?? 1).compareTo(b.seasonNumber ?? 1);
+      return s != 0 ? s : (a.episodeNumber ?? 1).compareTo(b.episodeNumber ?? 1);
+    });
+
   void upsert(DownloadItem item) => byId(item.contentId) == null
       ? _save([item, ...value])
       : update(item.contentId, (_) => item);
