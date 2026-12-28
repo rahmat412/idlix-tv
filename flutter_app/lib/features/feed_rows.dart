@@ -1,10 +1,17 @@
+import '../core/repository/idlix_repository.dart';
 import '../l10n/strings.dart';
 import 'home_feed.dart';
 
 final _s = S.current;
 
+List<FeedRow> _highlights() => [
+  FeedRow.of(_s.topTen, IdlixRepository.instance.topTen, ranked: true),
+  FeedRow.of(_s.recommended, IdlixRepository.instance.recommendations, personal: true),
+];
+
 /// No sort is the backend's own "popular".
 List<FeedRow> mobileHomeRows() => [
+  ..._highlights(),
   FeedRow(_s.trendingNow, false, sort: 'popularity'),
   FeedRow(_s.popularSeries, true, sort: 'popularity'),
   FeedRow(_s.popularMovies, false),
@@ -13,8 +20,9 @@ List<FeedRow> mobileHomeRows() => [
 ];
 
 List<FeedRow> tvHomeRows() => [
+  ..._highlights(),
   FeedRow(_s.trendingNow, false, sort: 'popularity'),
-  FeedRow(_s.top10Movies, false),
+  FeedRow(_s.popularMovies, false),
   FeedRow(_s.popularSeries, true, sort: 'popularity'),
   FeedRow(_s.moviesAction, false, genre: 'action'),
 ];

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
+import '../core/repository/idlix_repository.dart';
 import '../core/repository/my_list.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
@@ -98,7 +99,7 @@ class _TvShellState extends State<TvShell> {
   }
 
   Widget _page(TvTab t) => widget.pageBuilder?.call(t) ?? switch (t) {
-    TvTab.home => TvFeedPage(tvHomeRows(),
+    TvTab.home => TvFeedPage(tvHomeRows(), featured: IdlixRepository.instance.featured,
       history: WatchHistoryStore.instance, myList: MyList.instance),
     TvTab.search => const TvSearchPage(),
     TvTab.history => TvHistoryPage(onExplore: () => _select(TvTab.home)),

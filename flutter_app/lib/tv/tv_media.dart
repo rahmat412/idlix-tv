@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
 import '../core/models/watch_history_item.dart';
+import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../features/home_feed.dart';
 import '../l10n/strings.dart';
@@ -9,6 +10,8 @@ import '../mobile/media_widgets.dart' show historySubtitle;
 import '../playback/playback_session.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/ranked.dart';
+import '../ui/title_logo.dart';
 import 'tv_detail_page.dart';
 import 'tv_player_page.dart';
 import 'tv_widgets.dart';
@@ -33,6 +36,32 @@ const _scrim = DecoratedBox(
     gradient: LinearGradient(
       begin: Alignment.center, end: Alignment.bottomCenter,
       colors: [Colors.transparent, Color(0xEE141414)])));
+
+class TvMyListButton extends StatelessWidget {
+  const TvMyListButton(this.item, {super.key, this.autofocus = false});
+  final MediaItem item;
+  final bool autofocus;
+
+  Future<void> _toggle(BuildContext context) async {
+    final failure = await MyList.instance.toggle(item);
+    if (failure == null || !context.mounted) return;
+    final s = S.current;
+    await showTvDialog<void>(context,
+      title: s.myListNotChangedTitle, message: s.myListNotChanged(failure.limit),
+      actions: [(s.back, null)]);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: MyList.instance,
+    builder: (context, _, _) {
+      final listed = MyList.instance.contains(item);
+      return TvButton(
+        label: listed ? S.current.inMyList : S.current.myList,
+        icon: listed ? Icons.check : Icons.add,
+        autofocus: autofocus, onPressed: () => _toggle(context));
+    });
+}
 
 class TvPosterCard extends StatelessWidget {
   const TvPosterCard(this.item, {
@@ -144,7 +173,7 @@ class TvHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 320,
+    height: 360,
     child: Stack(fit: StackFit.expand, children: [
       NetImage(item.backdropUrl.orNull ?? item.posterUrl, alignment: Alignment.topCenter),
       const DecoratedBox(
@@ -157,10 +186,9 @@ class TvHero extends StatelessWidget {
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: [Colors.transparent, Color(0x80141414), AppColors.tvBackground]))),
       Positioned(
-        left: 24, bottom: 20, width: 460,
+        left: 24, bottom: 20, width: 560,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+          TitleLogo(item, width: 320, height: 110, fontSize: 28),
           Row(spacing: 10, children: [
             if (item.rating != 'N/A') ...[
               const Icon(Icons.star, size: 15, color: AppColors.gold),
@@ -177,6 +205,9 @@ class TvHero extends StatelessWidget {
                 child: Text(item.quality!,
                   style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
           ]),
+          if (item.overview.isNotBlank)
+            Text(item.overview!, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted)),
           Row(spacing: 12, children: [
             TvButton(
               label: S.current.play, icon: Icons.play_arrow,
@@ -187,6 +218,7 @@ class TvHero extends StatelessWidget {
                       contentId: item.id, contentType: 'movie', title: item.title,
                       slug: item.slug, posterUrl: item.posterUrl,
                       backdropUrl: item.backdropUrl))),
+            TvMyListButton(item),
             TvButton(
               label: S.current.moreInfo, icon: Icons.info_outline,
               onPressed: () => openTvDetail(context, item)),
@@ -197,9 +229,10 @@ class TvHero extends StatelessWidget {
 
 /// Hero plus rows: Home, Movies and Series.
 class TvFeedPage extends StatefulWidget {
-  const TvFeedPage(this.rows, {super.key, this.feed, this.history, this.myList});
+  const TvFeedPage(this.rows, {super.key, this.feed, this.featured, this.history, this.myList});
   final List<FeedRow> rows;
   final HomeFeed? feed;
+  final TitlesLoader? featured;
 
   /// Shown under the hero on Home.
   final ValueNotifier<List<WatchHistoryItem>>? history;
@@ -210,7 +243,7 @@ class TvFeedPage extends StatefulWidget {
 }
 
 class _TvFeedPageState extends State<TvFeedPage> {
-  late final _feed = widget.feed ?? HomeFeed(widget.rows);
+  late final _feed = widget.feed ?? HomeFeed(widget.rows, featured: widget.featured);
 
   @override
   void initState() {
@@ -249,7 +282,7 @@ class _TvFeedPageState extends State<TvFeedPage> {
                   style: TvButtonStyle.primary, onPressed: _feed.load),
               ]))
           else
-            TvReveal(child: TvHero(_feed.content.first.$2.first)),
+            TvReveal(child: TvHero(_feed.banner.first)),
           if (history.isNotEmpty)
             TvRow(title: s.continueWatching, height: 147, children: [
               for (final i in history) TvHistoryCard(i, key: ValueKey(i.contentId)),
@@ -260,7 +293,11 @@ class _TvFeedPageState extends State<TvFeedPage> {
             ]),
           for (final (row, items) in _feed.content)
             TvRow(title: row.title, height: 212, children: [
-              for (final m in items) TvPosterCard(m, key: ValueKey(m.id)),
+              for (final (i, m) in items.indexed)
+                if (row.ranked)
+                  Ranked(i + 1, posterHeight: 200, key: ValueKey(m.id), child: TvPosterCard(m))
+                else
+                  TvPosterCard(m, key: ValueKey(m.id)),
             ]),
         ]);
     });
