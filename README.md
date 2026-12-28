@@ -1,4 +1,4 @@
-# IDLIX: Android TV & Android Mobile 🎬📺📱
+# IDLIX: Android, Android TV, iOS & macOS 🎬📺📱💻
 
 <p align="center">
   <img src="https://cdn.abdilah.id/uploads/com.idlix.tv_and_com.idlix.mobile-preview.png">
@@ -15,180 +15,121 @@
 ---
 
 ### 📑 Index
-* [Fitur Utama (Key Features)](#fitur-utama)
-  * [Android Mobile Client (`app-mobile`)](#fitur-mobile)
-  * [Android TV Client (`app-tv`)](#fitur-tv)
-* [Struktur Direktori Multi-Module (Project Structure)](#struktur-direktori)
-* [Panduan Memulai & Kompilasi APK (Build Guide)](#panduan-build)
-  * [1. Membangun APK Android TV (`app-tv`)](#build-tv)
-  * [2. Membangun APK Android Mobile (`app-mobile`)](#build-mobile)
-* [Download Release APK](#download-release)
-* [Frequently Asked Questions (FAQ)](#faq)
-  * [Mengalami Error HTTP 403 (Forbidden)?](#faq-403)
+* [Fitur Utama](#fitur-utama)
+* [Struktur Direktori](#struktur-direktori)
+* [Panduan Build](#panduan-build)
+* [Membuat File Rilis](#file-rilis)
+* [Download Release](#download-release)
+* [FAQ](#faq)
 * [Keamanan & Lisensi](#keamanan-lisensi)
 
 ---
 
-A modern, high-performance, **100% native Android streaming platform** for movies and TV series from IDLIX with multi-platform support (Android TV & Android Mobile) built using a unified **Multi-Module Architecture**.
+Aplikasi streaming film dan serial TV IDLIX, dibuat dengan **Flutter** dari satu basis kode:
 
-Project ini terbagi menjadi modul-modul independen yang saling melengkapi:
-1. **Shared Core Data (`core/data/`)**: Modul library Kotlin murni tanpa dependensi UI yang mengelola Retrofit client, model data, deserializer toleran, repository, dan penyimpanan riwayat tontonan lokal (`WatchHistoryStore`).
-2. **Android TV Client (`app-tv/`)**: Aplikasi khusus Android TV/Google TV berbasis Jetpack Compose for TV (`androidx.tv.material3`) dan Media3 ExoPlayer dengan antarmuka Leanback (remote D-Pad, 10-foot UI, fixed landscape).
-3. **Android Mobile Client (`app-mobile/`)**: Aplikasi khusus smartphone & tablet berbasis Jetpack Compose **Material 3** modern (Bottom Navigation Bar, Swipeable Banner Pager, Inline-to-Fullscreen Player, Touch Gestures, dan **Picture-in-Picture**).
+| Versi            | Tampilan                                | ID aplikasi        |
+|------------------|-----------------------------------------|--------------------|
+| Android Mobile   | Layar sentuh, smartphone & tablet       | `com.idlix.mobile` |
+| Android TV       | Remote D-pad, layar TV                  | `com.idlix.tv`     |
+| macOS            | Tampilan mobile, dengan mouse & keyboard | `com.idlix.macos`  |
+| iOS              | Tampilan mobile (build sendiri)         | `com.idlix.idlix`  |
 
 ---
 
 <a id="fitur-utama"></a>
-## 🌟 Fitur Utama (Key Features)
+## 🌟 Fitur Utama
 
-<a id="fitur-mobile"></a>
-### 📱 Android Mobile Client (`app-mobile`)
-* **Material 3 & Edge-to-Edge Display**:
-  * Tampilan immersive modern dengan handling `WindowInsets` bebas dari benturan notch / kamera punch-hole.
-  * Navigasi intuitif **Bottom Navigation Bar** 5 tab: *Home*, *Movies*, *Series*, *Search*, dan *Library*.
-* **Hero Carousel & Infinite Scrolling**:
-  * Pager banner horizontal otomatis (`HorizontalPager`) dengan indikator titik dinamis dan tombol aksi cepat.
-  * Barisan *Lanjutkan Menonton* (Continue Watching) dengan thumbnail 16:9 dan progress bar tontonan.
-  * Grid vertikal 3 kolom (smartphone) dan 5 kolom (tablet) dengan infinite scroll pagination dan filter chips genre/sorting.
-* **Dual-Mode Player (Inline ke Fullscreen)**:
-  * **Mode Inline (Portrait 16:9)**: Video langsung berputar di atas layar sambil pengguna tetap dapat membaca sinopsis dan memilih episode serial di bawahnya.
-  * **Mode Fullscreen (Landscape)**: Transisi mulus ke layar penuh immersive melalui tombol expand atau sensor rotasi.
-  * **BackHandler Cerdas**: Menekan tombol Back saat fullscreen akan mengecilkan player kembali ke mode inline (tidak langsung keluar layar).
-* **Touch Gestures & Media Controls**:
-  * **Double-Tap**: Sisi kiri mundur 10 detik, sisi kanan maju 10 detik disertai animasi ripple.
-  * **Vertical Drag**: Sisi kiri untuk Brightness (kecerahan), sisi kanan untuk Volume suara.
-  * **Timeline Scrubber**: Scrub horizontal presisi untuk loncat ke menit tertentu.
-* **Picture-in-Picture (PiP)**:
-  * Otomatis masuk ke mode floating PiP saat pengguna menekan Home atau beralih ke aplikasi lain (`onUserLeaveHint`).
-* **Integrasi Subtitle SubDL**:
-  * Pemilihan trek subtitle bawaan atau pencarian subtitle Bahasa Indonesia/Inggris via SubDL API.
+### 📱 Mobile & 💻 macOS
+* Lima tab: *Home*, *Movies*, *Series*, *Search*, dan *Library*.
+* Banner utama, *Lanjutkan Menonton*, dan grid dengan filter genre/sorting.
+* Player inline yang bisa diperbesar ke layar penuh.
+* Ketuk dua kali untuk mundur/maju, geser vertikal untuk kecerahan & volume, dan geser timeline.
+* **Picture-in-Picture** (Android).
+* Unduhan untuk ditonton offline.
+* **Kirim ke TV**: mengirim video ke [aplikasi uji Samsung TV](tizen_probe/README.md) di Wi-Fi yang sama.
+* Tombol keyboard di macOS: spasi (putar/jeda), panah kiri/kanan (10 detik), `F` (layar penuh), `Esc` (keluar layar penuh).
 
-<a id="fitur-tv"></a>
-### 📺 Android TV Client (`app-tv`)
-* **100% Native Architecture**: Bebas Chromium dan WebView di dalam APK. Menggunakan hardware decoder bawaan TV (`MediaCodec`) via AndroidX Media3 ExoPlayer.
-* **Netflix-Style Leanback UI**:
-  * Floating navigation sidebar dengan smooth overlay (tanpa re-layout konten).
-  * Billboard Hero dinamis dengan preview sinopsis dan tombol Putar Cepat.
-  * Baris Swimlane horizontal untuk Tren, Populer, Serial TV, dan Kategori Genre.
-  * Fitur *Lanjutkan Menonton* (Continue Watching) dengan bar progress visual.
-* **Token Query Preserving HLS Player**:
-  * Mengatasi proteksi CDN Majorplay (Cloudflare token authorization `?t=...`) secara otomatis pada sub-playlist dan chunk segmen video (`.webp`, `.jpg`, `.js`, dll.).
-  * Buffer kontrol TV adaptif untuk pemutaran instan tanpa stuttering.
-* **Manajemen Subtitle & Integrasi SubDL**:
-  * Subtitle internal IDLIX otomatis (Indonesian & English).
-  * Integrasi third-party SubDL.com untuk pencarian dan pengunduhan subtitle alternatif langsung dari player remote TV.
-* **Menu Pengaturan Terintegrasi (In-App Settings)**:
-  * Pengaturan alamat Backend API langsung dari layar TV menggunakan remote D-pad.
-  * Pengaturan custom API Key SubDL & tombol Uji Koneksi *real-time*.
-* **Bilingual Localization**:
-  * Mendukung penuh Bahasa Indonesia (`id`/`in`) dan English (`en`). Otomatis mengikuti bahasa sistem TV.
+### 📺 Android TV
+* Navigasi samping, banner utama, dan baris kategori yang dikendalikan dengan remote.
+* *Lanjutkan Menonton* dengan progress bar.
+
+### Semua versi
+* Subtitle bawaan (Indonesia & English) dan pencarian subtitle lewat SubDL.
+* Tampilan subtitle dan player yang bisa diatur.
+* Pengaturan DNS dan API Key SubDL.
+* Bahasa Indonesia dan English, mengikuti bahasa perangkat.
 
 ---
 
 <a id="struktur-direktori"></a>
-## 📁 Struktur Direktori Multi-Module (Project Structure)
+## 📁 Struktur Direktori
 
 ```
-Idlix for TV/
-├── core/
-│   └── data/                            # [Shared Library] Model, API Retrofit, Repository & DB
-│       ├── src/main/java/com/idlix/data/
-│       │   ├── api/                     # ApiClient (Universal), IdlixApiService, MajorplayApiService
-│       │   ├── local/                   # WatchHistoryStore (penyimpanan riwayat tontonan)
-│       │   ├── model/                   # MovieItem, SeriesItem, Subdl, Serializers
-│       │   └── repository/              # IdlixRepository & SubdlRepository
-│       └── build.gradle.kts
-│
-├── app-tv/                              # [Application] Modul Khusus Android TV / Google TV
-│   ├── src/main/java/com/idlix/tv/
-│   │   ├── ui/
-│   │   │   ├── components/              # TvNavDrawer, TvMovieCard, TvHeroBillboard, dll.
-│   │   │   ├── navigation/              # TV NavHost & routes
-│   │   │   ├── screens/                 # Home, Movies, Series, Detail, Player, Settings
-│   │   │   └── theme/                   # Leanback Dark Theme
-│   │   └── res/                         # Asset TV banner & strings localization
-│   └── build.gradle.kts
-│
-├── app-mobile/                          # [Application] Modul Khusus Smartphone & Tablet
-│   ├── src/main/java/com/idlix/mobile/
-│   │   ├── ui/
-│   │   │   ├── components/              # MobileMovieCard, HeroBannerPager, FilterChips, ContinueWatching
-│   │   │   ├── navigation/              # Bottom Navigation Bar, NavHost, MainScaffold
-│   │   │   ├── screens/                 # Home, Movies, Series, Search, Library, Detail, Settings
-│   │   │   └── theme/                   # Material 3 Dark Theme & Edge-to-Edge styling
-│   │   └── res/                         # Asset mobile & strings
-│   └── build.gradle.kts
-│
-├── gradle/                              # Gradle wrapper & version catalogs (libs.versions.toml)
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-├── local.properties                     # Konfigurasi lokal Android SDK & API URL (git-ignored)
-└── PORTING_TO_MOBILE_PLAN.md            # Rencana arsitektur & roadmap implementasi teknis
+flutter_app/                 # Aplikasi untuk semua platform
+├── lib/                     # Kode aplikasi (lihat flutter_app/README.md)
+├── android/  ios/  macos/   # Proyek per platform
+├── test/                    # Pengujian
+└── tools/release.sh         # Membuat semua file rilis
+tizen_probe/                 # Aplikasi uji untuk Samsung TV (Tizen)
+PANDUAN_INSTALASI_TV.md      # Panduan pasang di Android TV untuk pengguna awam
 ```
 
 ---
 
 <a id="panduan-build"></a>
-## 🛠️ Panduan Memulai & Kompilasi APK (Build Guide)
+## 🛠️ Panduan Build
 
-<a id="build-tv"></a>
-### 1. Membangun APK Android TV (`app-tv`)
+Butuh Flutter 3.50 atau lebih baru dan JDK 17-21. Xcode hanya untuk iOS dan macOS.
 
-#### Build APK Debug / Release:
 ```bash
-# Debug APK
-./gradlew :app-tv:assembleDebug
-# Output: app-tv/build/outputs/apk/debug/app-tv-debug.apk
+cd flutter_app
+flutter pub get
+flutter test
 
-# Release APK
-./gradlew :app-tv:assembleRelease
-# Output: app-tv/build/outputs/apk/release/app-tv-release.apk
+flutter run --flavor mobile     # smartphone / tablet Android
+flutter run --flavor tv         # Android TV
+flutter run -d macos            # Mac
 ```
 
-#### Install ke Android TV via ADB:
+Memasang ke Android TV lewat ADB:
+
 ```bash
-adb connect 192.168.x.tv:5555
-adb -s 192.168.x.tv:5555 install -r app-tv/build/outputs/apk/debug/app-tv-debug.apk
+adb connect 192.168.x.x:5555
+flutter run --flavor tv
 ```
+
+> **Perangkat Xiaomi / MIUI / HyperOS**: aktifkan **Install via USB** di *Developer Options*, lalu tekan **Install / Allow** saat diminta di ponsel.
 
 ---
 
-<a id="build-mobile"></a>
-### 2. Membangun APK Android Mobile (`app-mobile`)
+<a id="file-rilis"></a>
+## 📦 Membuat File Rilis
 
-#### Build APK Debug / Release:
+Di Mac:
+
 ```bash
-# Debug APK
-./gradlew :app-mobile:assembleDebug
-# Output: app-mobile/build/outputs/apk/debug/app-mobile-debug.apk
-
-# Release APK
-./gradlew :app-mobile:assembleRelease
-# Output: app-mobile/build/outputs/apk/release/app-mobile-release.apk
+flutter_app/tools/release.sh
 ```
 
-#### Install ke Perangkat Smartphone / Tablet via ADB:
-```bash
-# Cek ID perangkat mobile
-adb devices
+Hasilnya ada di `flutter_app/dist/`:
 
-# Install ke perangkat target (contoh: Wi-Fi TLS / USB device)
-adb -s "adb-DELFOVPBBQPFDIA6-W6Rq2R._adb-tls-connect._tcp" install -r app-mobile/build/outputs/apk/debug/app-mobile-debug.apk
+| File                   | Untuk                              |
+|------------------------|------------------------------------|
+| `com.idlix.mobile.apk` | Smartphone & tablet Android        |
+| `com.idlix.tv.apk`     | Android TV / Google TV             |
+| `com.idlix.macos.dmg`  | Mac, Apple Silicon dan Intel       |
+| `SHA256SUMS.txt`       | Checksum                           |
 
-# Jalankan aplikasi mobile
-adb -s "adb-DELFOVPBBQPFDIA6-W6Rq2R._adb-tls-connect._tcp" shell am start -n com.idlix.mobile.debug/com.idlix.mobile.MainActivity
-```
-
-> **Catatan untuk Perangkat Xiaomi / MIUI / HyperOS**:
-> Pastikan opsi **Install via USB** telah diaktifkan di *Developer Options*, dan tekan **Install / Allow** saat jendela konfirmasi muncul di layar ponsel.
+Agar APK bisa memperbarui aplikasi yang sudah terpasang, keystore rilis yang sama harus diisi di `local.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Tanpa itu, APK ditandatangani dengan kunci debug dan jangan dipublikasikan.
 
 ---
 
 <a id="download-release"></a>
-## Download Release Apk
+## Download Release
 
-Look at this [page](https://github.com/samdgea/idlix-androidtv/releases).
+Lihat [halaman rilis](https://github.com/samdgea/idlix-androidtv/releases).
+
+Di Mac, buka file `.dmg` lalu seret IDLIX ke Applications. Aplikasi ini belum disahkan oleh Apple, jadi macOS akan memblokirnya saat pertama dibuka. Buka **System Settings > Privacy & Security**, lalu pilih **Open Anyway**.
 
 ---
 
@@ -204,5 +145,5 @@ Dikarenakan Idlix sering mengubah Backend API Websitenya, untuk sementara menung
 <a id="keamanan-lisensi"></a>
 ## 🔒 Keamanan & Lisensi
 
-* File sensitif seperti `local.properties`, sertifikat signing keystore (`*.jks`), dan credential environment dilindungi di [`.gitignore`](file:///Users/abdi/Documents/Personal%20Workspace/Idlix%20for%20TV/.gitignore).
-* Proyek ini dibuat untuk keperluan edukasi dan riset arsitektur multi-module Android Native (TV & Mobile) serta streaming HLS.
+* File sensitif seperti `local.properties`, keystore (`*.jks`), dan credential dilindungi di [`.gitignore`](.gitignore).
+* Proyek ini dibuat untuk keperluan edukasi dan riset streaming HLS lintas platform.

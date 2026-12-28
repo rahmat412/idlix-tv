@@ -8,7 +8,7 @@ Panduan ini ditujukan bagi Anda yang ingin memasang (**install**) aplikasi IDLIX
 
 Sebelum memulai, siapkan hal-hal berikut:
 1. **Perangkat TV**: Android TV, Google TV, atau TV Box (seperti Mi TV Stick, Chromecast with Google TV, Xiaomi Box, RealMe TV Stick, Aqua, Coocaa, TCL, dsb.).
-2. **File APK**: File mentah aplikasi IDLIX TV (`app-release.apk` atau `idlix-tv.apk`).
+2. **File APK**: File mentah aplikasi IDLIX TV (`com.idlix.tv.apk`).
 3. **Koneksi Wi-Fi**: Pastikan TV terhubung ke jaringan Wi-Fi rumah Anda.
 
 ---
@@ -90,11 +90,10 @@ Ada 3 metode mudah yang bisa Anda pilih sesuai kondisi TV Anda:
 * **Penyebab**: Karena aplikasi dipasang secara manual (sideload) di luar Play Store resmi.
 * **Solusi**: Klik tulisan **"Detail Selengkapnya (More details)"**, lalu pilih **"Tetap Instal (Install anyway)"**. Aplikasi ini 100% aman dan bebas virus/iklan.
 
-### 2. Status "Koneksi Gagal" saat Uji Koneksi di Pengaturan TV?
-* **Cek 1**: Pastikan komputer/laptop yang menjalankan Backend API dalam keadaan menyala dan terminal/Docker tidak ditutup.
-* **Cek 2**: Pastikan TV dan Komputer terhubung ke **satu jaringan Wi-Fi/router yang sama**.
-* **Cek 3**: Jangan gunakan `http://localhost:5376/` di TV, melainkan gunakan IP lokal komputer Anda (contoh: `http://192.168.x.x:5376/`).
-* **Cek 4**: Cek firewall di komputer Anda, pastikan port `5376` diizinkan menerima koneksi dari jaringan lokal.
+### 2. Film gagal dimuat atau daftar film kosong?
+* **Cek 1**: Pastikan TV terhubung ke internet dan jam di TV sudah benar.
+* **Cek 2**: Di **Pengaturan** aplikasi, coba ganti pilihan **DNS**.
+* **Cek 3**: Pastikan aplikasi yang terpasang adalah versi terbaru.
 
 ### 3. Subtitle tidak muncul atau ingin ganti bahasa?
 * Saat film diputar, tekan tombol arah **Atas/Bawah** di remote TV untuk memunculkan panel kontrol player.
