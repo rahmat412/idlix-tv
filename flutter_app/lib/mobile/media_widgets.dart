@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/models/catalog.dart';
 import '../core/models/watch_history_item.dart';
 import '../core/repository/my_list.dart';
+import '../core/repository/watch_history_sync.dart';
 import '../core/util/text.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
 import 'detail_controller.dart';
 import 'detail_page.dart';
@@ -118,7 +120,9 @@ class RowTitle extends StatelessWidget {
 class PosterRow extends StatelessWidget {
   const PosterRow(this.title, this.items, {super.key, this.ranked = false});
   final String title;
-  final List<MediaItem> items;
+
+  /// Null while loading.
+  final List<MediaItem>? items;
   final bool ranked;
 
   @override
@@ -131,10 +135,10 @@ class PosterRow extends StatelessWidget {
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: items.length,
+          itemCount: items?.length ?? 10,
           separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
-            final card = PosterCard(items[i], width: 120);
+            final card = items == null ? _placeholder : PosterCard(items![i], width: 120);
             return ranked ? Ranked(i + 1, posterHeight: 180, child: card) : card;
           }),
       ),
@@ -142,11 +146,49 @@ class PosterRow extends StatelessWidget {
   );
 }
 
+const _placeholder = Pulse(
+  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
+    Bone(width: 120, height: 180),
+    Bone(width: 80, height: 10, radius: 4),
+  ]));
+
 /// Second line of a history card: episode name, else the time left.
 String historySubtitle(WatchHistoryItem i) {
   if (i.episodeTitle.isNotBlank) return i.episodeTitle!;
   final left = i.durationMs - i.positionMs;
   return left <= 0 ? '' : S.current.remainingMinutes((left ~/ 60000).clamp(1, 1 << 20));
+}
+
+Future<void> showHistoryOptions(BuildContext context, WatchHistoryItem item) async {
+  final s = S.current;
+  final sync = WatchHistorySync.instance;
+  // The card is gone by the time removing can fail.
+  final messenger = ScaffoldMessenger.of(context);
+  final remove = await showModalBottomSheet<bool>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              item.episodeTitle.isBlank ? item.title : '${item.title}: ${item.episodeTitle}',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(s.removeTitle),
+            subtitle: Text(sync.isActive ? s.removeAccountTitleMessage : s.removeTitleMessage),
+            onTap: () => Navigator.pop(c, true)),
+          const SizedBox(height: 8),
+        ]))));
+  if (remove != true || await sync.remove(item)) return;
+  messenger.showSnackBar(SnackBar(content: Text(s.historyNotChanged)));
 }
 
 class HistoryCard extends StatelessWidget {
@@ -162,6 +204,8 @@ class HistoryCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () => openDetail(context, DetailArgs.history(item)),
+        onLongPress: () => showHistoryOptions(context, item),
+        onSecondaryTap: () => showHistoryOptions(context, item),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           AspectRatio(
             aspectRatio: 16 / 9,
@@ -169,6 +213,14 @@ class HistoryCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               child: Stack(fit: StackFit.expand, children: [
                 NetImage(item.thumbnailUrl),
+                Align(
+                  alignment: Alignment.topRight,
+                  child: IconButton(
+                    tooltip: S.current.options,
+                    onPressed: () => showHistoryOptions(context, item),
+                    icon: const CircleAvatar(
+                      radius: 13, backgroundColor: Colors.black54,
+                      child: Icon(Icons.more_vert, size: 18, color: Colors.white)))),
                 const Center(
                   child: CircleAvatar(
                     radius: 17, backgroundColor: Colors.black54,

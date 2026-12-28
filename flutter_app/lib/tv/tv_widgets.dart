@@ -90,12 +90,14 @@ class _TvFocusableState extends State<TvFocusable> {
 /// Holds the focus while a page loads, so that early key presses don't land in
 /// the drawer and the page's own autofocus still applies.
 class TvLoading extends StatelessWidget {
-  const TvLoading({super.key});
+  const TvLoading({
+    super.key,
+    this.child = const Center(child: CircularProgressIndicator(color: AppColors.red)),
+  });
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => const Focus(
-    autofocus: true,
-    child: Center(child: CircularProgressIndicator(color: AppColors.red)));
+  Widget build(BuildContext context) => Focus(autofocus: true, child: child);
 }
 
 enum TvButtonStyle { primary, dark, ghost, light }

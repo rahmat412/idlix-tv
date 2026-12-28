@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:filter_player/filter_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -120,6 +122,84 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final (size, scale) in [
+    (const Size(360, 740), 1.0), (const Size(320, 568), 1.6), (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('home rows stay in place once loaded at $size (text x$scale)', (t) async {
+      final gate = Completer<void>();
+      final feed = HomeFeed([
+        FeedRow.of('Top', () => gate.future.then((_) => titles('Best', 10)), ranked: true),
+        FeedRow.of('For you', () async => titles('Mine', 3), personal: true),
+        const FeedRow('Trending', false),
+      ], movies: ({int page = 1, String? sort, String? genre}) =>
+          gate.future.then((_) => MediaPage(items: titles('m', 8))));
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        builder: (c, w) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: w!),
+        home: Scaffold(body: HomePage(onOpenDownloads: () {}, feed: feed))));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.byType(HeroPlaceholder), findsOneWidget);
+      expect(find.byType(Spinner), findsNothing);
+      expect(find.text('For you', skipOffstage: false), findsNothing);
+      double top() => t.getTopLeft(find.text('Top', skipOffstage: false)).dy;
+      final before = top();
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.byType(HeroPlaceholder), findsNothing);
+      expect(find.byType(HeroPager), findsOneWidget);
+      expect(top(), before);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final failing in [false, true]) {
+    testWidgets('home removes one title${failing ? ', or says it could not' : ''}', (t) async {
+      final api = FakeProgressApi()..titles = [serverTitle('Seen', 300)];
+      final sync = WatchHistorySync.instance = WatchHistorySync(api: api)..start();
+      AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u'));
+      addTearDown(() {
+        AuthSessionStore.instance.setGuest();
+        sync.dispose();
+        WatchHistorySync.instance = WatchHistorySync();
+      });
+      await _pump(t, HomePage(onOpenDownloads: () {}, feed: _feed()), textScale: 1.6);
+      api.failing = failing;
+      await t.scrollUntilVisible(find.byIcon(Icons.more_vert), 100,
+        scrollable: find.byType(Scrollable).first);
+      await t.tap(find.byIcon(Icons.more_vert));
+      await t.pumpAndSettle();
+      expect(find.text(S.current.removeAccountTitleMessage), findsOneWidget);
+      expect(api.removed, isEmpty);
+      await t.tap(find.text(S.current.removeTitle));
+      await t.pumpAndSettle();
+      expect(api.removed, failing ? isEmpty : ['movie/Seen']);
+      expect(find.text('Seen'), failing ? findsOneWidget : findsNothing);
+      expect(find.text(S.current.historyNotChanged), failing ? findsOneWidget : findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a guest removes a title by holding it, and can change their mind', (t) async {
+    WatchHistoryStore.instance.recordStart(contentId: 'h', contentType: 'movie', title: 'Halfway');
+    WatchHistoryStore.instance.updateProgress('h', 1200000, 6000000);
+    await _pump(t, LibraryPage(tab: ValueNotifier(LibraryTab.history)));
+    await t.longPress(find.text('Halfway'));
+    await t.pumpAndSettle();
+    expect(find.text(S.current.removeTitleMessage), findsOneWidget);
+    await t.tapAt(const Offset(180, 40));
+    await t.pumpAndSettle();
+    expect(find.text('Halfway'), findsOneWidget);
+    await t.longPress(find.text('Halfway'));
+    await t.pumpAndSettle();
+    await t.tap(find.text(S.current.removeTitle));
+    await t.pumpAndSettle();
+    expect(find.text('Halfway'), findsNothing);
+  });
 
   testWidgets('home shows My List even offline', (t) async {
     useMyList(FakeMyListApi()..titles = titles('Saved', 2));

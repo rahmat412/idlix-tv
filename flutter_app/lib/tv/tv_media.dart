@@ -10,6 +10,7 @@ import '../mobile/media_widgets.dart' show historySubtitle;
 import '../playback/playback_session.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
 import '../ui/title_logo.dart';
 import 'tv_detail_page.dart';
@@ -227,6 +228,47 @@ class TvHero extends StatelessWidget {
     ]));
 }
 
+class _Placeholders extends StatelessWidget {
+  const _Placeholders(this.rows);
+  final List<FeedRow> rows;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: S.current.loading,
+    child: ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        const SizedBox(
+          height: 360,
+          child: Pulse(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 14,
+                children: [
+                  Bone(width: 320, height: 80),
+                  Bone(width: 520, height: 12),
+                  Bone(width: 440, height: 12),
+                  Row(spacing: 12, children: [
+                    Bone(width: 100, height: 40),
+                    Bone(width: 120, height: 40),
+                  ]),
+                ])))),
+        for (final row in rows)
+          TvRow(title: row.title, height: 212, children: [
+            for (var i = 1; i <= 10; i++)
+              if (row.ranked)
+                Ranked(i, posterHeight: 200, child: _card)
+              else
+                _card,
+          ]),
+      ]));
+
+  static const _card = Pulse(child: Bone(width: 135, height: 200));
+}
+
 /// Hero plus rows: Home, Movies and Series.
 class TvFeedPage extends StatefulWidget {
   const TvFeedPage(this.rows, {super.key, this.feed, this.featured, this.history, this.myList});
@@ -262,7 +304,9 @@ class _TvFeedPageState extends State<TvFeedPage> {
     listenable: Listenable.merge([_feed, widget.history, widget.myList]),
     builder: (context, _) {
       final s = S.current;
-      if (_feed.isEmpty && _feed.loading) return const TvLoading();
+      if (_feed.isEmpty && _feed.loading) {
+        return TvLoading(child: _Placeholders(_feed.expected.take(2).toList()));
+      }
       final history = [
         for (final i in widget.history?.value ?? const <WatchHistoryItem>[]) if (i.isUnfinished) i,
       ];
