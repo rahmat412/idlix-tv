@@ -1,0 +1,154 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:idlix/core/models/catalog.dart';
+import 'package:idlix/core/models/auth.dart';
+import 'package:idlix/core/repository/watch_history_sync.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
+import 'package:idlix/core/store/watch_history_store.dart';
+import 'package:idlix/l10n/strings.dart';
+import 'package:idlix/features/catalog_feed.dart';
+import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/mobile/account_page.dart';
+import 'package:idlix/mobile/catalog_page.dart';
+import 'package:idlix/mobile/home_page.dart';
+import 'package:idlix/mobile/library_page.dart';
+import 'package:idlix/mobile/media_widgets.dart';
+import 'package:idlix/mobile/search_page.dart';
+import 'package:idlix/mobile/settings_page.dart';
+import 'package:idlix/ui/app_colors.dart';
+
+import '../fake_progress_api.dart';
+import '../support.dart';
+
+Future<void> _pump(WidgetTester t, Widget child, {double textScale = 1}) async {
+  t.view.physicalSize = const Size(360, 740);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(
+    theme: buildTheme(),
+    builder: (c, w) => MediaQuery(
+      data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(textScale)), child: w!),
+    home: child is Scaffold ? child : Scaffold(body: child)));
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+HomeFeed _feed({bool fail = false}) => HomeFeed(
+  const [FeedRow('Trending', false), FeedRow('Series', true)],
+  movies: ({int page = 1, String? sort, String? genre}) async =>
+      fail ? throw StateError('offline') : MediaPage(items: titles('m', 8)),
+  series: ({int page = 1, String? sort, String? genre}) async =>
+      fail ? throw StateError('offline') : MediaPage(items: titles('s', 8, type: 'tv_series')));
+
+void main() {
+  setUp(resetStores);
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('home shows hero, continue watching and rows (text x$scale)', (t) async {
+      WatchHistoryStore.instance.recordStart(
+        contentId: 'h', contentType: 'movie', title: 'Halfway');
+      WatchHistoryStore.instance.updateProgress('h', 1200000, 6000000);
+      await _pump(t, HomePage(onOpenDownloads: () {}, feed: _feed()), textScale: scale);
+      expect(find.byType(HeroPager), findsOneWidget);
+      expect(find.text('Halfway'), findsOneWidget);
+      await t.drag(find.byType(ListView).first, const Offset(0, -500));
+      await t.pump();
+      expect(find.text('Trending'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('home offline offers retry and downloads', (t) async {
+    var opened = 0;
+    await _pump(t, HomePage(onOpenDownloads: () => opened++, feed: _feed(fail: true)));
+    await t.pump(const Duration(seconds: 2));
+    await t.tap(find.byIcon(Icons.download));
+    expect(opened, 1);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+  });
+
+  testWidgets('catalog loads the next page near the end', (t) async {
+    final pages = <int>[];
+    await _pump(t, CatalogPage(series: false, feed: CatalogFeed(series: false,
+      loader: ({int page = 1, String? sort, String? genre}) async {
+        pages.add(page);
+        return MediaPage(items: titles('p$page-', 24), page: page, totalPages: 9);
+      })));
+    expect(pages.first, 1);
+    final before = pages.length;
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -1500));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(pages.length, greaterThan(before));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('search: a popular term fills the grid', (t) async {
+    await _pump(t, SearchPage(feed: SearchFeed(search: (q) async => titles(q, 4))));
+    await t.tap(find.text('Batman'));
+    await t.pump(SearchFeed.debounce);
+    await t.pump();
+    expect(find.byType(PosterCard), findsNWidgets(4));
+  });
+
+  testWidgets('library: clearing the account says so, and keeps all when it fails', (t) async {
+    final api = FakeProgressApi()..titles = [serverTitle('Seen', 300)];
+    final sync = WatchHistorySync.instance = WatchHistorySync(api: api)..start();
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u'));
+    addTearDown(() {
+      AuthSessionStore.instance.setGuest();
+      sync.dispose();
+      WatchHistorySync.instance = WatchHistorySync();
+    });
+    await _pump(t, LibraryPage(tab: ValueNotifier(LibraryTab.history)));
+    expect(find.text('Seen'), findsOneWidget);
+    for (final failing in [true, false]) {
+      api.failing = failing;
+      await t.tap(find.byIcon(Icons.delete_outline));
+      await t.pumpAndSettle();
+      expect(find.text(S.current.clearAccountHistoryMessage), findsOneWidget);
+      await t.tap(find.byType(TextButton).last);
+      await t.pumpAndSettle();
+      expect(find.text(S.current.historyNotChanged), failing ? findsOneWidget : findsNothing);
+      expect(find.text('Seen'), failing ? findsOneWidget : findsNothing);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+    }
+    expect(api.cleared, 1);
+  });
+
+  testWidgets('library: history clears only after confirming', (t) async {
+    WatchHistoryStore.instance.recordStart(contentId: 'h', contentType: 'movie', title: 'Seen');
+    final tab = ValueNotifier(LibraryTab.history);
+    await _pump(t, LibraryPage(tab: tab));
+    expect(find.text('Seen'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.delete_outline));
+    await t.pumpAndSettle();
+    expect(WatchHistoryStore.instance.value, isNotEmpty);
+    await t.tap(find.byType(TextButton).last);
+    await t.pumpAndSettle();
+    expect(WatchHistoryStore.instance.value, isEmpty);
+    tab.value = LibraryTab.downloads;
+    await t.pump();
+    expect(t.takeException(), isNull);
+  });
+
+  for (final (name, page) in [
+    ('settings', const SettingsPage()), ('account', const AccountPage()),
+  ]) {
+    testWidgets('$name scrolls to the end without overflow at large text', (t) async {
+      t.view.physicalSize = const Size(360, 740);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        builder: (c, w) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.6)), child: w!),
+        home: page));
+      for (var i = 0; i < 12; i++) {
+        await t.drag(find.byType(ListView).first, const Offset(0, -500));
+        await t.pump();
+      }
+      final e = t.takeException();
+      expect(e, isNull, reason: e is FlutterError ? e.toStringDeep() : null);
+    });
+  }
+}

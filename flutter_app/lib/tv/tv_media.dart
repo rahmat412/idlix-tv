@@ -1,0 +1,261 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/models/catalog.dart';
+import '../core/models/watch_history_item.dart';
+import '../core/util/text.dart';
+import '../features/home_feed.dart';
+import '../l10n/strings.dart';
+import '../mobile/media_widgets.dart' show historySubtitle;
+import '../playback/playback_session.dart';
+import '../ui/app_colors.dart';
+import '../ui/net_image.dart';
+import 'tv_detail_page.dart';
+import 'tv_player_page.dart';
+import 'tv_widgets.dart';
+
+void openTvDetail(BuildContext context, MediaItem m) =>
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+      builder: (_) => TvDetailPage(series: m.isSeries, slug: m.slug)));
+
+Future<void> openTvPlayer(BuildContext context, PlaybackTarget target) =>
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+      builder: (_) => TvPlayerPage(target)));
+
+PlaybackTarget historyTarget(WatchHistoryItem i) => PlaybackTarget(
+  contentId: i.contentId, contentType: i.contentType,
+  title: i.episodeTitle.isBlank ? i.title : '${i.title} - ${i.episodeTitle}',
+  historyTitle: i.title, episodeTitle: i.episodeTitle, slug: i.slug,
+  posterUrl: i.posterUrl, backdropUrl: i.backdropUrl,
+  season: i.seasonNumber, episode: i.episodeNumber);
+
+const _scrim = DecoratedBox(
+  decoration: BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.center, end: Alignment.bottomCenter,
+      colors: [Colors.transparent, Color(0xEE141414)])));
+
+class TvPosterCard extends StatelessWidget {
+  const TvPosterCard(this.item, {
+    super.key, this.width = 135, this.height = 200, this.showType = false, this.focusNode,
+  });
+  final MediaItem item;
+  final double? width, height;
+  final FocusNode? focusNode;
+
+  /// Without a quality badge, says whether this is a film or a series.
+  final bool showType;
+
+  String? get _badge => item.quality.orNull ??
+      (!showType ? null : item.isSeries ? 'SERIES' : 'MOVIE');
+
+  @override
+  Widget build(BuildContext context) => TvCard(
+    width: width, height: height, focusNode: focusNode,
+    onPressed: () => openTvDetail(context, item),
+    child: Stack(fit: StackFit.expand, children: [
+      NetImage(item.posterUrl),
+      _scrim,
+      if (_badge case final badge?)
+        Positioned(
+          top: 6, right: 6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            decoration: BoxDecoration(
+              color: AppColors.red, borderRadius: BorderRadius.circular(4)),
+            child: Text(badge,
+              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)))),
+      Positioned(
+        left: 8, right: 8, bottom: 8,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
+          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+          if (item.rating != 'N/A')
+            Row(spacing: 3, children: [
+              const Icon(Icons.star, size: 11, color: AppColors.gold),
+              Text(item.rating,
+                style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+            ]),
+        ])),
+    ]));
+}
+
+class TvHistoryCard extends StatelessWidget {
+  const TvHistoryCard(this.item, {super.key, this.width = 220, this.height = 135});
+  final WatchHistoryItem item;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = historySubtitle(item);
+    return TvCard(
+      width: width, height: height,
+      onPressed: () => openTvPlayer(context, historyTarget(item)),
+      child: Stack(fit: StackFit.expand, children: [
+        NetImage(item.thumbnailUrl),
+        _scrim,
+        const Center(child: Icon(Icons.play_circle, size: 34, color: Colors.white70)),
+        Positioned(
+          left: 10, right: 10, bottom: 10,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            if (subtitle.isNotEmpty)
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          ])),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: LinearProgressIndicator(
+            value: item.progress, minHeight: 4,
+            color: AppColors.red, backgroundColor: Colors.white24)),
+      ]));
+  }
+}
+
+class TvRow extends StatelessWidget {
+  const TvRow({super.key, required this.title, required this.height, required this.children});
+  final String title;
+  final double height;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 6),
+        child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+      SizedBox(
+        height: height,
+        // Left and right stay inside the row until its end.
+        child: FocusTraversalGroup(
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            itemCount: children.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (_, i) => Center(child: children[i])))),
+    ]);
+}
+
+class TvHero extends StatelessWidget {
+  const TvHero(this.item, {super.key});
+  final MediaItem item;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 320,
+    child: Stack(fit: StackFit.expand, children: [
+      NetImage(item.backdropUrl.orNull ?? item.posterUrl, alignment: Alignment.topCenter),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xF2141414), Color(0x99141414), Colors.transparent]))),
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Color(0x80141414), AppColors.tvBackground]))),
+      Positioned(
+        left: 24, bottom: 20, width: 460,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
+          Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+          Row(spacing: 10, children: [
+            if (item.rating != 'N/A') ...[
+              const Icon(Icons.star, size: 15, color: AppColors.gold),
+              Text('${item.rating} / 10', style: const TextStyle(fontSize: 12)),
+            ],
+            if (item.year.isNotEmpty)
+              Text(item.year,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            if (item.quality.isNotBlank)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.red, borderRadius: BorderRadius.circular(3)),
+                child: Text(item.quality!,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+          ]),
+          Row(spacing: 12, children: [
+            TvButton(
+              label: S.current.play, icon: Icons.play_arrow,
+              style: TvButtonStyle.light, autofocus: true,
+              onPressed: () => item.isSeries
+                  ? openTvDetail(context, item)
+                  : openTvPlayer(context, PlaybackTarget(
+                      contentId: item.id, contentType: 'movie', title: item.title,
+                      slug: item.slug, posterUrl: item.posterUrl,
+                      backdropUrl: item.backdropUrl))),
+            TvButton(
+              label: S.current.moreInfo, icon: Icons.info_outline,
+              onPressed: () => openTvDetail(context, item)),
+          ]),
+        ])),
+    ]));
+}
+
+/// Hero plus rows: Home, Movies and Series.
+class TvFeedPage extends StatefulWidget {
+  const TvFeedPage(this.rows, {super.key, this.feed, this.history});
+  final List<FeedRow> rows;
+  final HomeFeed? feed;
+
+  /// Shown under the hero on Home.
+  final ValueNotifier<List<WatchHistoryItem>>? history;
+
+  @override
+  State<TvFeedPage> createState() => _TvFeedPageState();
+}
+
+class _TvFeedPageState extends State<TvFeedPage> {
+  late final _feed = widget.feed ?? HomeFeed(widget.rows);
+
+  @override
+  void initState() {
+    super.initState();
+    _feed.load();
+  }
+
+  @override
+  void dispose() {
+    _feed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_feed, widget.history]),
+    builder: (context, _) {
+      final s = S.current;
+      if (_feed.isEmpty && _feed.loading) return const TvLoading();
+      final history = [
+        for (final i in widget.history?.value ?? const <WatchHistoryItem>[]) if (i.isUnfinished) i,
+      ];
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        // Rows above and below must exist for the D-pad to reach them.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(900),
+        children: [
+          if (_feed.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(48),
+              child: Column(spacing: 16, children: [
+                Text(_feed.error ?? s.failedLoadRecommendations),
+                TvButton(
+                  label: s.retry, icon: Icons.refresh, autofocus: true,
+                  style: TvButtonStyle.primary, onPressed: _feed.load),
+              ]))
+          else
+            TvReveal(child: TvHero(_feed.content.first.$2.first)),
+          if (history.isNotEmpty)
+            TvRow(title: s.continueWatching, height: 147, children: [
+              for (final i in history) TvHistoryCard(i, key: ValueKey(i.contentId)),
+            ]),
+          for (final (row, items) in _feed.content)
+            TvRow(title: row.title, height: 212, children: [
+              for (final m in items) TvPosterCard(m, key: ValueKey(m.id)),
+            ]),
+        ]);
+    });
+}

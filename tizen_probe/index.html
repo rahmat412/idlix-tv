@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>IDLIX TV Test</title>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0d0d0d; color: #f2f2f2;
+  font: 30px/1.35 "SamsungOneUI", "Samsung One", Arial, sans-serif; }
+body.playing { background: transparent; }
+body.playing #report, body.playing #check { display: none; }
+#video { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#report { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 54px 96px; background: #0d0d0d; }
+h1 { margin: 0; font-size: 46px; }
+#device { margin: 6px 0 26px; color: #a8a8a8; font-size: 26px; min-height: 35px; }
+.row { display: flex; min-height: 92px; padding: 12px 0; border-top: 1px solid #2c2c2c; }
+.mark { width: 200px; flex: none; font-weight: bold; color: #8a8a8a; }
+.what { width: 520px; flex: none; }
+.info { flex: 1; color: #bdbdbd; font-size: 25px; word-wrap: break-word; overflow: hidden; }
+.running .mark { color: #ffd166; } .pass .mark { color: #5dd39e; }
+.fail .mark { color: #ff6b6b; } .warn .mark { color: #ffb347; }
+#foot { position: absolute; left: 96px; right: 96px; bottom: 48px; display: flex; align-items: center; }
+#foot button { font: inherit; font-weight: bold; color: #0d0d0d; background: #fff; border: 0; border-radius: 10px;
+  padding: 16px 40px; margin-right: 36px; outline: none; }
+#foot button:focus { box-shadow: 0 0 0 6px #e50914; } #foot button[disabled] { opacity: .35; box-shadow: none; }
+#hint { color: #bdbdbd; font-size: 26px; }
+#check { display: none; position: absolute; left: 460px; top: 250px; width: 1000px; height: 560px; padding: 40px;
+  background: #1a1a1a; border: 2px solid #555; border-radius: 16px; text-align: center; }
+#check.open { display: block; }
+#check h2 { margin: 0 0 8px; font-size: 38px; } #check p { margin: 8px 0; color: #bdbdbd; font-size: 26px; }
+#frame { width: 640px; height: 200px; border: 0; background: #1a1a1a; }
+#caption { display: none; position: absolute; left: 96px; bottom: 60px; padding: 14px 26px; border-radius: 10px;
+  background: rgba(0,0,0,.75); font-size: 28px; }
+body.playing #caption { display: block; } body.quiet #caption { display: none; }
+#cast { display: none; position: absolute; left: 460px; top: 300px; width: 1000px; padding: 50px; background: #1a1a1a;
+  border: 2px solid #555; border-radius: 16px; text-align: center; }
+#cast.open { display: block; } #cast h2 { margin: 0; font-size: 38px; }
+#castCode { margin: 24px 0; font-size: 96px; font-weight: bold; letter-spacing: 14px; }
+#cast p { margin: 8px 0; color: #bdbdbd; font-size: 26px; }
+body.playing #cast { display: none; }
+</style>
+</head>
+<body>
+<object id="video" type="application/avplayer"></object>
+<div id="report">
+  <h1>IDLIX TV Test</h1>
+  <div id="device"></div>
+  <div id="rows"></div>
+  <div id="foot"><button id="go">Start the test</button><button id="phone">Play from phone</button><div id="hint">Press OK to start. It takes about two minutes.</div></div>
+</div>
+<div id="check">
+  <h2 id="checkTitle"></h2>
+  <p id="checkText"></p>
+  <iframe id="frame"></iframe>
+  <p id="checkStatus"></p>
+</div>
+<div id="cast">
+  <h2>Send a video from the phone</h2>
+  <div id="castCode"></div>
+  <p id="castText"></p>
+  <p id="castStatus"></p>
+</div>
+<div id="caption"></div>
+<script src="js/main.js"></script>
+</body>
+</html>

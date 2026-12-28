@@ -1,0 +1,177 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:idlix/core/models/catalog.dart';
+import 'package:idlix/core/models/player_appearance.dart';
+import 'package:idlix/core/store/player_appearance_store.dart';
+import 'package:idlix/features/catalog_feed.dart';
+import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/tv/tv_appearance.dart';
+import 'package:idlix/tv/tv_media.dart';
+import 'package:idlix/tv/tv_search_page.dart';
+import 'package:idlix/tv/tv_settings_page.dart';
+import 'package:idlix/tv/tv_shell.dart';
+import 'package:idlix/tv/tv_widgets.dart';
+import 'package:idlix/ui/app_colors.dart';
+
+import '../support.dart';
+
+Future<void> _pumpTv(WidgetTester t, Widget home) async {
+  t.view.physicalSize = const Size(960, 540);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(theme: buildTheme(tv: true), home: home));
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> _press(WidgetTester t, LogicalKeyboardKey k, [int times = 1]) async {
+  for (var i = 0; i < times; i++) {
+    await t.sendKeyEvent(k);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 250));
+  }
+}
+
+/// The nearest focusable widget of type [T] holding the focus.
+T? _focused<T extends Widget>() =>
+    FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<T>();
+
+const _up = LogicalKeyboardKey.arrowUp, _down = LogicalKeyboardKey.arrowDown;
+const _left = LogicalKeyboardKey.arrowLeft, _right = LogicalKeyboardKey.arrowRight;
+const _ok = LogicalKeyboardKey.select;
+
+HomeFeed _feed() => HomeFeed(
+  const [FeedRow('First', false), FeedRow('Second', false, genre: 'action')],
+  movies: ({int page = 1, String? sort, String? genre}) async =>
+      MediaPage(items: titles(genre ?? 'm', 12)));
+
+void main() {
+  setUp(resetStores);
+
+  testWidgets('home: remote reaches hero, rows, far cards and the drawer', (t) async {
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], feed: _feed())
+        : Center(child: Text('page ${tab.name}'))));
+    expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'hero play is focused first');
+    expect(t.getRect(find.byType(TvHero)), const Rect.fromLTWH(64, 0, 896, 320));
+
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byType(TvHero)).top, 0);
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, startsWith('m'));
+    await _press(t, _right, 8);
+    await t.pumpAndSettle();
+    final far = _focused<TvPosterCard>()!.item.id;
+    expect(int.parse(far.substring(1)), greaterThanOrEqualTo(8), reason: 'row scrolls');
+    expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).right, lessThanOrEqualTo(960));
+
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, startsWith('action'));
+    await _press(t, _up, 2);
+    expect(_focused<TvButton>(), isNotNull, reason: 'back on the hero');
+
+    await _press(t, _left, 3);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'nav home');
+    // The drawer is open: its labels are visible.
+    expect(find.descendant(of: find.byType(AnimatedContainer), matching: find.byType(Text)),
+      findsWidgets);
+    await _press(t, _right);
+    expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'right returns to the page');
+    await _press(t, _down, 6);
+    expect(_focused<TvPosterCard>()?.item.id, startsWith('action'), reason: 'stops at the end');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('keys pressed while loading stay out of the drawer', (t) async {
+    final answer = Completer<MediaPage>();
+    await _pumpTv(t, TvShell(pageBuilder: (_) => TvFeedPage(const [], feed: HomeFeed(
+      const [FeedRow('Row', false)],
+      movies: ({int page = 1, String? sort, String? genre}) => answer.future))));
+    await _press(t, _down);
+    answer.complete(MediaPage(items: titles('m', 3)));
+    await t.pump();
+    await t.pump();
+    expect(_focused<TvButton>()?.icon, Icons.play_arrow);
+  });
+
+  testWidgets('drawer fits a short screen', (t) async {
+    await _pumpTv(t, TvShell(pageBuilder: (_) => const SizedBox()));
+    t.view.physicalSize = const Size(870, 402);
+    await t.pump();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('drawer switches pages and back returns home', (t) async {
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => Center(
+      child: TvButton(label: 'in ${tab.name}', onPressed: () {}))));
+    await _press(t, _right);
+    await _press(t, _left, 2);
+    // From wherever it landed, go to the last entry.
+    await _press(t, _down, 8);
+    await _press(t, _ok);
+    expect(find.text('in settings'), findsOneWidget);
+    expect(find.text('in home'), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('in home'), findsOneWidget);
+  });
+
+  testWidgets('search: down leaves the field, OK on a tag searches', (t) async {
+    await _pumpTv(t, Scaffold(body: TvSearchPage(
+      feed: SearchFeed(search: (q) async => titles(q, 3)))));
+    expect(FocusManager.instance.primaryFocus?.context?.widget, isNot(isA<TvButton>()));
+    await _press(t, _down);
+    expect(_focused<TvButton>()?.label, 'Batman');
+    await _press(t, _ok);
+    await t.pump(SearchFeed.debounce);
+    await t.pump();
+    expect(find.byType(TvPosterCard), findsNWidgets(3));
+    await _press(t, _up);
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, 'Batman1');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('position editor: arrows move, OK saves', (t) async {
+    var closed = 0;
+    await _pumpTv(t, Scaffold(body: TvPositionEditor(onClose: () => closed++)));
+    await _press(t, _up, 5);
+    await _press(t, _left, 3);
+    expect(PlayerAppearanceStore.instance.value.posY, PlayerAppearance.defaultPosY);
+    await _press(t, _ok);
+    expect(closed, 1);
+    final a = PlayerAppearanceStore.instance.value;
+    expect(a.posY, closeTo(PlayerAppearance.defaultPosY - 0.05, 0.001));
+    expect(a.posX, lessThan(0.48));
+  });
+
+  testWidgets('position editor: back asks before dropping changes', (t) async {
+    var closed = 0;
+    await _pumpTv(t, Scaffold(body: TvPositionEditor(onClose: () => closed++)));
+    await _press(t, _up);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(closed, 0);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await _press(t, _left);
+    await _press(t, _ok);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(closed, 1);
+    expect(PlayerAppearanceStore.instance.value.posY, PlayerAppearance.defaultPosY);
+  });
+
+  testWidgets('settings: every control can be reached and nothing overflows', (t) async {
+    await _pumpTv(t, Scaffold(body: TvSettingsPage(onOpenAccount: () {})));
+    final seen = <String>{};
+    for (var i = 0; i < 30; i++) {
+      await _press(t, _down);
+      final b = _focused<TvButton>();
+      if (b != null) seen.add(b.label);
+    }
+    expect(seen.length, greaterThan(6));
+    expect(_focused<TvButton>()?.icon, Icons.save, reason: 'ends on Save all');
+    expect(t.takeException(), isNull);
+  });
+}

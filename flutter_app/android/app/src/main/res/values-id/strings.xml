@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_channel_name">Unduhan Video Offline</string>
+    <string name="media_playback_channel">Pemutaran media</string>
+    <string name="action_play">Putar</string>
+    <string name="action_pause">Jeda</string>
+    <string name="action_previous">Sebelumnya</string>
+    <string name="action_next">Berikutnya</string>
+</resources>

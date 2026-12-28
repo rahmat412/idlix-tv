@@ -1,0 +1,318 @@
+import '../util/json.dart';
+import '../util/text.dart';
+
+/// Resolves a TMDB path. Absolute and `file://` URLs (offline posters) pass
+/// through untouched.
+String tmdbImage(String? path, String size) {
+  if (path.isBlank) return '';
+  if (path!.startsWith('http') || path.startsWith('file:')) return path;
+  return 'https://image.tmdb.org/t/p/$size$path';
+}
+
+String formatRating(String? vote) =>
+    double.tryParse(vote ?? '')?.toStringAsFixed(1) ?? 'N/A';
+
+bool isSeriesType(String? type) {
+  final t = type?.toLowerCase() ?? '';
+  return t.contains('series') || t == 'tv' || t == 'episode';
+}
+
+class Genre {
+  const Genre({this.id = '', this.name = '', this.slug = ''});
+  factory Genre.fromJson(Json j) => Genre(
+    id: asString(j['id']),
+    name: asString(j['name']),
+    slug: asString(j['slug']),
+  );
+  final String id, name, slug;
+}
+
+class CastMember {
+  const CastMember({this.id = '', this.name = '', this.character, this.profilePath});
+  factory CastMember.fromJson(Json j) => CastMember(
+    id: asString(j['id']),
+    name: asString(j['name']),
+    character: asStringOrNull(j['character']),
+    profilePath: asStringOrNull(j['profilePath']),
+  );
+  final String id, name;
+  final String? character, profilePath;
+  String get profileUrl => tmdbImage(profilePath, 'w342');
+}
+
+/// A poster-card entry: movie, series or search result.
+class MediaItem {
+  const MediaItem({
+    this.id = '',
+    this.title = '',
+    this.slug = '',
+    this.posterPath,
+    this.backdropPath,
+    this.releaseDate,
+    this.voteAverage,
+    this.viewCount = 0,
+    this.quality,
+    this.country,
+    this.runtime,
+    this.overview,
+    this.numberOfSeasons,
+    this.contentType = 'movie',
+    this.genres = const [],
+    this.hasVideo = true,
+  });
+
+  factory MediaItem.fromJson(Json j, {String defaultType = 'movie'}) {
+    final rawGenres = j['genres'];
+    return MediaItem(
+      id: asString(j['id']),
+      title: asString(j['title']),
+      slug: asString(j['slug']),
+      posterPath: asStringOrNull(j['posterPath']),
+      backdropPath: asStringOrNull(j['backdropPath']),
+      releaseDate: asStringOrNull(j['releaseDate']) ?? asStringOrNull(j['firstAirDate']),
+      voteAverage: asStringOrNull(j['voteAverage']),
+      viewCount: asInt(j['viewCount']),
+      quality: asStringOrNull(j['quality']),
+      country: asStringOrNull(j['country']),
+      runtime: asIntOrNull(j['runtime']),
+      overview: asStringOrNull(j['overview']),
+      numberOfSeasons: asIntOrNull(j['numberOfSeasons']),
+      contentType: asString(j['contentType'], defaultType),
+      // Search returns plain strings, lists return objects.
+      genres: rawGenres is List
+          ? [
+              for (final g in rawGenres)
+                if (g is Map) Genre.fromJson(g.cast()) else Genre(name: '$g'),
+            ]
+          : const [],
+      hasVideo: asBool(j['hasVideo'], true),
+    );
+  }
+
+  final String id, title, slug, contentType;
+  final String? posterPath, backdropPath, releaseDate, voteAverage, quality, country, overview;
+  final int viewCount;
+  final int? runtime, numberOfSeasons;
+  final List<Genre> genres;
+  final bool hasVideo;
+
+  bool get isSeries => isSeriesType(contentType);
+  String get posterUrl => tmdbImage(posterPath, 'w342');
+  String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+  String get rating => formatRating(voteAverage);
+  String get year => (releaseDate?.length ?? 0) >= 4 ? releaseDate!.substring(0, 4) : '';
+}
+
+class MediaPage {
+  const MediaPage({this.items = const [], this.page = 1, this.totalPages = 1});
+  factory MediaPage.fromJson(Json j, {String defaultType = 'movie'}) {
+    final p = asMap(j['pagination']) ?? const {};
+    return MediaPage(
+      items: asList(j['data'], (e) => MediaItem.fromJson(e, defaultType: defaultType)),
+      page: asInt(p['page'], 1),
+      totalPages: asInt(p['totalPages'], 1),
+    );
+  }
+  final List<MediaItem> items;
+  final int page, totalPages;
+}
+
+class MovieDetail {
+  const MovieDetail({
+    this.id = '',
+    this.tmdbId,
+    this.imdbId,
+    this.title = '',
+    this.slug = '',
+    this.overview,
+    this.tagline,
+    this.posterPath,
+    this.backdropPath,
+    this.releaseDate,
+    this.runtime,
+    this.voteAverage,
+    this.viewCount = 0,
+    this.quality,
+    this.country,
+    this.genres = const [],
+    this.cast = const [],
+    this.trailerUrl,
+  });
+  factory MovieDetail.fromJson(Json j) => MovieDetail(
+    id: asString(j['id']),
+    tmdbId: asIntOrNull(j['tmdbId']),
+    imdbId: asStringOrNull(j['imdbId']),
+    title: asString(j['title']),
+    slug: asString(j['slug']),
+    overview: asStringOrNull(j['overview']),
+    tagline: asStringOrNull(j['tagline']),
+    posterPath: asStringOrNull(j['posterPath']),
+    backdropPath: asStringOrNull(j['backdropPath']),
+    releaseDate: asStringOrNull(j['releaseDate']),
+    runtime: asIntOrNull(j['runtime']) ?? asIntOrNull(j['duration']),
+    voteAverage: asStringOrNull(j['voteAverage']),
+    viewCount: asInt(j['viewCount']),
+    quality: asStringOrNull(j['quality']),
+    country: asStringOrNull(j['country']),
+    genres: asList(j['genres'], Genre.fromJson),
+    cast: asList(j['cast'], CastMember.fromJson),
+    trailerUrl: asStringOrNull(j['trailerUrl']),
+  );
+
+  MovieDetail withSlug(String slug) => MovieDetail(
+    id: id, tmdbId: tmdbId, imdbId: imdbId, title: title, slug: slug,
+    overview: overview, tagline: tagline, posterPath: posterPath,
+    backdropPath: backdropPath, releaseDate: releaseDate, runtime: runtime,
+    voteAverage: voteAverage, viewCount: viewCount, quality: quality,
+    country: country, genres: genres, cast: cast, trailerUrl: trailerUrl,
+  );
+
+  final String id, title, slug;
+  final int? tmdbId, runtime;
+  final int viewCount;
+  final String? imdbId, overview, tagline, posterPath, backdropPath;
+  final String? releaseDate, voteAverage, quality, country, trailerUrl;
+  final List<Genre> genres;
+  final List<CastMember> cast;
+
+  String get posterUrl => tmdbImage(posterPath, 'w342');
+  String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+}
+
+class Season {
+  const Season({
+    this.id = '',
+    this.seasonNumber = 1,
+    this.name = '',
+    this.episodeCount = 0,
+    this.episodes = const [],
+  });
+  factory Season.fromJson(Json j) => Season(
+    id: asString(j['id']),
+    seasonNumber: asInt(j['seasonNumber'], 1),
+    name: asString(j['name']),
+    episodeCount: asInt(j['episodeCount']),
+    episodes: asList(j['episodes'], Episode.fromJson),
+  );
+  final String id, name;
+  final int seasonNumber, episodeCount;
+
+  /// Only populated for the default season and episode-detail responses.
+  final List<Episode> episodes;
+
+  String get label => name.isBlank ? 'Season $seasonNumber' : name;
+}
+
+class Episode {
+  const Episode({
+    this.id = '',
+    this.episodeNumber = 1,
+    this.name = '',
+    this.overview,
+    this.stillPath,
+    this.airDate,
+    this.runtime,
+    this.voteAverage,
+    this.hasVideo = true,
+  });
+  factory Episode.fromJson(Json j) => Episode(
+    id: asString(j['id']),
+    episodeNumber: asInt(j['episodeNumber'], 1),
+    name: asString(j['name']),
+    overview: asStringOrNull(j['overview']),
+    stillPath: asStringOrNull(j['stillPath']),
+    airDate: asStringOrNull(j['airDate']),
+    runtime: asIntOrNull(j['runtime']),
+    voteAverage: asStringOrNull(j['voteAverage']),
+    hasVideo: asBool(j['hasVideo'], true),
+  );
+  final String id, name;
+  final int episodeNumber;
+  final int? runtime;
+  final String? overview, stillPath, airDate, voteAverage;
+  final bool hasVideo;
+  String get stillUrl => tmdbImage(stillPath, 'w500');
+}
+
+class SeriesDetail {
+  const SeriesDetail({
+    this.id = '',
+    this.tmdbId,
+    this.imdbId,
+    this.title = '',
+    this.slug = '',
+    this.overview,
+    this.tagline,
+    this.posterPath,
+    this.backdropPath,
+    this.firstAirDate,
+    this.numberOfSeasons = 1,
+    this.numberOfEpisodes = 1,
+    this.voteAverage,
+    this.country,
+    this.status,
+    this.genres = const [],
+    this.seasons = const [],
+    this.cast = const [],
+    this.defaultSeason,
+  });
+  factory SeriesDetail.fromJson(Json j) {
+    final ds = asMap(j['defaultSeason']);
+    return SeriesDetail(
+      id: asString(j['id']),
+      tmdbId: asIntOrNull(j['tmdbId']),
+      imdbId: asStringOrNull(j['imdbId']),
+      title: asString(j['title']),
+      slug: asString(j['slug']),
+      overview: asStringOrNull(j['overview']),
+      tagline: asStringOrNull(j['tagline']),
+      posterPath: asStringOrNull(j['posterPath']),
+      backdropPath: asStringOrNull(j['backdropPath']),
+      firstAirDate: asStringOrNull(j['firstAirDate']),
+      numberOfSeasons: asInt(j['numberOfSeasons'], 1),
+      numberOfEpisodes: asInt(j['numberOfEpisodes'], 1),
+      voteAverage: asStringOrNull(j['voteAverage']),
+      country: asStringOrNull(j['country']),
+      status: asStringOrNull(j['status']),
+      genres: asList(j['genres'], Genre.fromJson),
+      seasons: asList(j['seasons'], Season.fromJson),
+      cast: asList(j['cast'], CastMember.fromJson),
+      defaultSeason: ds == null ? null : Season.fromJson(ds),
+    );
+  }
+
+  SeriesDetail withSlug(String slug) => SeriesDetail(
+    id: id, tmdbId: tmdbId, imdbId: imdbId, title: title, slug: slug,
+    overview: overview, tagline: tagline, posterPath: posterPath,
+    backdropPath: backdropPath, firstAirDate: firstAirDate,
+    numberOfSeasons: numberOfSeasons, numberOfEpisodes: numberOfEpisodes,
+    voteAverage: voteAverage, country: country, status: status,
+    genres: genres, seasons: seasons, cast: cast, defaultSeason: defaultSeason,
+  );
+
+  final String id, title, slug;
+  final int? tmdbId;
+  final int numberOfSeasons, numberOfEpisodes;
+  final String? imdbId, overview, tagline, posterPath, backdropPath;
+  final String? firstAirDate, voteAverage, country, status;
+  final List<Genre> genres;
+  final List<Season> seasons;
+  final List<CastMember> cast;
+  final Season? defaultSeason;
+
+  String get posterUrl => tmdbImage(posterPath, 'w342');
+  String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+}
+
+class EpisodeResponse {
+  const EpisodeResponse({this.season, this.episode});
+  factory EpisodeResponse.fromJson(Json j) {
+    final s = asMap(j['season']), e = asMap(j['episode']);
+    return EpisodeResponse(
+      season: s == null ? null : Season.fromJson(s),
+      episode: e == null ? null : Episode.fromJson(e),
+    );
+  }
+  final Season? season;
+  final Episode? episode;
+}
