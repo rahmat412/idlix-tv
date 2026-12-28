@@ -60,7 +60,7 @@ void main() {
         ? TvFeedPage(const [], feed: _feed())
         : Center(child: Text('page ${tab.name}'))));
     expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'hero play is focused first');
-    expect(t.getRect(find.byType(TvHero)), const Rect.fromLTWH(64, 0, 896, 320));
+    expect(t.getRect(find.byType(TvHero)), const Rect.fromLTWH(64, 0, 896, 360));
 
     await t.pumpAndSettle();
     expect(t.getRect(find.byType(TvHero)).top, 0);
@@ -89,6 +89,30 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('home: banner saves to My List, top 10 cards take the focus', (t) async {
+    final api = FakeMyListApi();
+    useMyList(api);
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], myList: MyList.instance, feed: HomeFeed(
+            [FeedRow.of('Top', () async => titles('Best', 10), ranked: true)],
+            featured: () async => titles('Star', 1)))
+        : const SizedBox()));
+    await t.pumpAndSettle();
+    await _press(t, _right);
+    await _press(t, _ok);
+    expect(_focused<TvButton>()?.label, S.current.inMyList);
+    expect(api.sent, ['+Star1']);
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, 'Star1');
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, startsWith('Best'));
+    await _press(t, _right, 10);
+    await t.pumpAndSettle();
+    expect(_focused<TvPosterCard>()?.item.id, 'Best10');
+    expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).right, lessThanOrEqualTo(960));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('home: My List can be reached, and used after its last title is gone', (t) async {
     final api = FakeMyListApi()..titles = titles('Saved', 1);
     useMyList(api);
@@ -100,7 +124,7 @@ void main() {
     expect(_focused<TvPosterCard>()?.item.title, 'Saved 1');
     await MyList.instance.toggle(MyList.instance.value.single);
     await t.pumpAndSettle();
-    expect(find.text(S.current.myList), findsNothing);
+    expect(find.widgetWithText(TvRow, S.current.myList), findsNothing);
     await _press(t, _down);
     expect(_focused<TvPosterCard>() ?? _focused<TvButton>(), isNotNull);
     expect(t.takeException(), isNull);

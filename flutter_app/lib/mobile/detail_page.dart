@@ -13,6 +13,7 @@ import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
+import 'media_widgets.dart';
 import 'player_sheets.dart';
 import 'player_view.dart';
 import 'position_editor_layer.dart';
@@ -275,16 +276,9 @@ class _DetailPageState extends State<DetailPage> {
       _action(
         Icon(listed ? Icons.check : Icons.add),
         listed ? s.inMyList : s.myList,
-        entry == null ? null : () => _toggleMyList(entry)),
+        entry == null ? null : () => toggleMyList(context, entry)),
       _action(const Icon(Icons.share, size: 20), s.share, _share),
     ]);
-  }
-
-  Future<void> _toggleMyList(MediaItem entry) async {
-    final failure = await MyList.instance.toggle(entry);
-    if (failure == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(S.current.myListNotChanged(failure.limit))));
   }
 
   void _share() {

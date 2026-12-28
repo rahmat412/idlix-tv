@@ -74,6 +74,30 @@ class IdlixRepository {
     defaultType: 'tv_series',
   );
 
+  /// What the website shows in its banner.
+  Future<List<MediaItem>> featured() async {
+    final sections = asList((await _getJson('/api/homepage'))['above'], (s) => s);
+    return [
+      for (final s in sections)
+        if (s['type'] == 'featured')
+          for (final e in asList(s['data'], (e) => e))
+            if (asMap(e['content']) case final content?)
+              MediaItem.fromJson({
+                ...content,
+                'contentType': e['contentType'],
+                'backdropPath': e['backdropOverride'] ?? content['backdropPath'],
+              }),
+    ];
+  }
+
+  /// The ten most watched films and series of the week, in order.
+  Future<List<MediaItem>> topTen() async =>
+      asList((await _getJson('/api/trending/top'))['data'], MediaItem.fromJson).take(10).toList();
+
+  /// Based on what the signed-in account has watched.
+  Future<List<MediaItem>> recommendations() async => asList(
+    (await _getJson('/api/watch-progress/recommendations'))['items'], MediaItem.fromJson);
+
   Future<List<MediaItem>> search(String query) async {
     final q = query.trim();
     if (q.isEmpty) return const [];

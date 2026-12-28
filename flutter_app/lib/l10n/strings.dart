@@ -25,7 +25,8 @@ class S {
   String get playEpisode1 => _t('Play Episode 1', 'Putar Episode 1');
   String get moreInfo => _t('More Info', 'Info Lengkap');
   String get trendingNow => _t('Trending Now', 'Sedang Tren Sekarang');
-  String get top10Movies => _t('Top 10 Movies Today', '10 Film Teratas Hari Ini');
+  String get topTen => _t('Top 10 This Week', '10 Teratas Minggu Ini');
+  String get recommended => _t('Recommended for You', 'Rekomendasi untuk Anda');
   String get popularMovies => _t('Popular Movies', 'Film Populer');
   String get popularMoviesIndonesia => _t('Popular Movies', 'Film Populer di Indonesia');
   String get popularSeries => _t('Popular TV Series', 'Serial TV Terpopuler');
@@ -50,6 +51,8 @@ class S {
   String get showLess => _t('Less', 'Tutup');
   String get indonesian => _t('Indonesian', 'Bahasa Indonesia');
   String get audio => _t('Audio', 'Audio');
+  String get previous => _t('Previous', 'Sebelumnya');
+  String get next => _t('Next', 'Berikutnya');
   String get nextEpisode => _t('Next Episode', 'Episode Selanjutnya');
   String remainingMinutes(int a1) => _t('$a1 min left', 'Sisa $a1 mnt');
   String get clearAll => _t('Clear All', 'Hapus Semua');

@@ -13,11 +13,13 @@ import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/catalog_page.dart';
 import 'package:idlix/mobile/detail_controller.dart';
 import 'package:idlix/mobile/detail_page.dart';
+import 'package:idlix/mobile/hero_pager.dart';
 import 'package:idlix/mobile/home_page.dart';
 import 'package:idlix/mobile/library_page.dart';
 import 'package:idlix/mobile/media_widgets.dart';
 import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
+import 'package:idlix/ui/ranked.dart';
 import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_my_list_api.dart';
@@ -70,6 +72,54 @@ void main() {
     expect(opened, 1);
     expect(find.byIcon(Icons.refresh), findsOneWidget);
   });
+
+  for (final (size, scale) in [
+    (const Size(360, 740), 1.0), (const Size(320, 568), 1.6),
+    (const Size(740, 360), 1.0), (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('home banner and top 10 fit $size (text x$scale)', (t) async {
+      final api = FakeMyListApi();
+      useMyList(api);
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final feed = HomeFeed(
+        [FeedRow.of('Top', () async => titles('Best', 10), ranked: true)],
+        featured: () async => [
+          for (final m in titles('Star', 2))
+            MediaItem(
+              id: m.id, title: m.title, slug: m.slug, overview: 'Long story. ' * 60,
+              genres: const [Genre(name: 'Science Fiction'), Genre(name: 'Adventure')]),
+        ]);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        builder: (c, w) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)), child: w!),
+        home: Scaffold(body: HomePage(onOpenDownloads: () {}, feed: feed))));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('Star 1'), findsOneWidget);
+      await t.tap(find.byIcon(Icons.add).first);
+      await t.pump();
+      expect(api.sent, ['+Star1']);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      if (size.width >= 700) {
+        await t.tap(find.byIcon(Icons.chevron_right));
+        await t.pumpAndSettle();
+        expect(find.text('Star 2'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right), findsNothing);
+      }
+      final page = t.state<ScrollableState>(find.byType(Scrollable).first).position;
+      page.jumpTo(size.height);
+      await t.pump();
+      page.jumpTo(page.maxScrollExtent);
+      await t.pump();
+      expect(find.text('1'), findsWidgets);
+      await t.drag(find.byType(Ranked).first, const Offset(-3000, 0));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('10'), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('home shows My List even offline', (t) async {
     useMyList(FakeMyListApi()..titles = titles('Saved', 2));

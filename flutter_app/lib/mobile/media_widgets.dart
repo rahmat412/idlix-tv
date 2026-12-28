@@ -2,15 +2,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
 import '../core/models/watch_history_item.dart';
+import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/ranked.dart';
 import 'detail_controller.dart';
 import 'detail_page.dart';
 
 void openDetail(BuildContext context, DetailArgs args) =>
     Navigator.of(context, rootNavigator: true).push(DetailPage.route(args));
+
+Future<void> toggleMyList(BuildContext context, MediaItem title) async {
+  final failure = await MyList.instance.toggle(title);
+  if (failure == null || !context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(S.current.myListNotChanged(failure.limit))));
+}
 
 class PosterCard extends StatelessWidget {
   const PosterCard(this.item, {super.key, this.width});
@@ -107,9 +116,10 @@ class RowTitle extends StatelessWidget {
 }
 
 class PosterRow extends StatelessWidget {
-  const PosterRow(this.title, this.items, {super.key});
+  const PosterRow(this.title, this.items, {super.key, this.ranked = false});
   final String title;
   final List<MediaItem> items;
+  final bool ranked;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -123,7 +133,10 @@ class PosterRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           itemCount: items.length,
           separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) => PosterCard(items[i], width: 120)),
+          itemBuilder: (_, i) {
+            final card = PosterCard(items[i], width: 120);
+            return ranked ? Ranked(i + 1, posterHeight: 180, child: card) : card;
+          }),
       ),
     ],
   );

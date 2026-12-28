@@ -1,12 +1,17 @@
 import '../util/json.dart';
 import '../util/text.dart';
 
+const _tmdb = 'https://image.tmdb.org/t/p/';
+
 /// Resolves a TMDB path. Absolute and `file://` URLs (offline posters) pass
-/// through untouched.
+/// through, except full-size TMDB images, which are far too large.
 String tmdbImage(String? path, String size) {
   if (path.isBlank) return '';
-  if (path!.startsWith('http') || path.startsWith('file:')) return path;
-  return 'https://image.tmdb.org/t/p/$size$path';
+  if (path!.startsWith('${_tmdb}original/')) {
+    return path.replaceFirst('/original/', '/$size/');
+  }
+  if (path.startsWith('http') || path.startsWith('file:')) return path;
+  return '$_tmdb$size$path';
 }
 
 String formatRating(String? vote) =>
@@ -48,6 +53,7 @@ class MediaItem {
     this.slug = '',
     this.posterPath,
     this.backdropPath,
+    this.logoPath,
     this.releaseDate,
     this.voteAverage,
     this.viewCount = 0,
@@ -69,6 +75,7 @@ class MediaItem {
       slug: asString(j['slug']),
       posterPath: asStringOrNull(j['posterPath']),
       backdropPath: asStringOrNull(j['backdropPath']),
+      logoPath: asStringOrNull(j['logoPath']),
       releaseDate: asStringOrNull(j['releaseDate']) ?? asStringOrNull(j['firstAirDate']),
       voteAverage: asStringOrNull(j['voteAverage']),
       viewCount: asInt(j['viewCount']),
@@ -107,7 +114,8 @@ class MediaItem {
   });
 
   final String id, title, slug, contentType;
-  final String? posterPath, backdropPath, releaseDate, voteAverage, quality, country, overview;
+  final String? posterPath, backdropPath, logoPath, releaseDate;
+  final String? voteAverage, quality, country, overview;
   final int viewCount;
   final int? runtime, numberOfSeasons;
   final List<Genre> genres;
@@ -116,6 +124,7 @@ class MediaItem {
   bool get isSeries => isSeriesType(contentType);
   String get posterUrl => tmdbImage(posterPath, 'w342');
   String get backdropUrl => tmdbImage(backdropPath, 'w1280');
+  String get logoUrl => tmdbImage(logoPath, 'w500');
   String get rating => formatRating(voteAverage);
   String get year => (releaseDate?.length ?? 0) >= 4 ? releaseDate!.substring(0, 4) : '';
 }

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
-import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../l10n/strings.dart';
 import '../mobile/detail_controller.dart';
@@ -55,19 +54,10 @@ class _TvDetailPageState extends State<TvDetailPage> {
     }
   }
 
-  Future<void> _toggleMyList(MediaItem entry) async {
-    final failure = await MyList.instance.toggle(entry);
-    if (failure == null || !mounted) return;
-    final s = S.current;
-    await showTvDialog<void>(context,
-      title: s.myListNotChangedTitle, message: s.myListNotChanged(failure.limit),
-      actions: [(s.back, null)]);
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     body: TvLineTraversal(child: ListenableBuilder(
-      listenable: Listenable.merge([_c, MyList.instance]),
+      listenable: _c,
       builder: (context, _) {
         final s = S.current;
         if (_c.loading) return const TvLoading();
@@ -100,7 +90,6 @@ class _TvDetailPageState extends State<TvDetailPage> {
     final overview = m?.overview ?? d?.overview;
     final canPlay = !_c.isSeries || _c.episodes.isNotEmpty;
     final entry = _c.listEntry;
-    final listed = entry != null && MyList.instance.contains(entry);
     const muted = TextStyle(fontSize: 12, color: AppColors.textMuted);
     return SizedBox(
       height: 380,
@@ -138,10 +127,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
                   icon: Icons.play_arrow, style: TvButtonStyle.primary,
                   autofocus: true, onPressed: _play),
               if (entry != null)
-                TvButton(
-                  label: listed ? s.inMyList : s.myList,
-                  icon: listed ? Icons.check : Icons.add,
-                  autofocus: !canPlay, onPressed: () => _toggleMyList(entry)),
+                TvMyListButton(entry, autofocus: !canPlay),
             ]),
           ])),
       ]));

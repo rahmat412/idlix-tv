@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/models/catalog.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
 import 'package:idlix/tv/scrub.dart';
@@ -20,6 +22,56 @@ void main() {
     await f.load();
     expect(f.content.map((r) => r.$1.title), ['A']);
     expect(f.error, isNull);
+  });
+
+  test('banner shows featured titles, else the first films', () async {
+    var featured = titles('star', 3);
+    final f = HomeFeed(
+      const [FeedRow('Series', true), FeedRow('Films', false)],
+      movies: ({int page = 1, String? sort, String? genre}) async =>
+          MediaPage(items: titles('m', 9)),
+      series: ({int page = 1, String? sort, String? genre}) async =>
+          MediaPage(items: titles('s', 9)),
+      featured: () async => featured.isEmpty ? throw StateError('x') : featured);
+    addTearDown(f.dispose);
+    featured = [];
+    await f.load();
+    expect(f.banner.map((m) => m.id), ['m1', 'm2', 'm3', 'm4', 'm5']);
+    featured = titles('star', 3);
+    await f.load();
+    expect(f.banner, featured);
+  });
+
+  test('a personal row belongs to one account', () async {
+    final account = AuthSessionStore.instance..setGuest();
+    addTearDown(account.setGuest);
+    final answers = <String, Completer<List<MediaItem>>>{};
+    final f = HomeFeed(
+      [
+        const FeedRow('Films', false),
+        FeedRow.of('Yours', () => (answers[account.value!.id] = Completer()).future, personal: true),
+      ],
+      movies: ({int page = 1, String? sort, String? genre}) async =>
+          MediaPage(items: titles('m', 2)));
+    addTearDown(f.dispose);
+    Iterable<String> rows() => f.content.map((r) => '${r.$1.title} ${r.$2.first.id}');
+    await f.load();
+    expect(rows(), ['Films m1']);
+    account.setAuthenticated(const IdlixUser(id: 'a'));
+    account.setAuthenticated(const IdlixUser(id: 'b'));
+    answers['b']!.complete(titles('b', 1));
+    answers['a']!.complete(titles('a', 1));
+    await pumpEventQueue();
+    expect(rows(), ['Films m1', 'Yours b1']);
+    account.setGuest();
+    expect(rows(), ['Films m1']);
+  });
+
+  test('full-size images of TMDB are asked for smaller', () {
+    const item = MediaItem(
+      posterPath: 'https://image.tmdb.org/t/p/original/p.jpg', logoPath: '/l.png');
+    expect(item.posterUrl, 'https://image.tmdb.org/t/p/w342/p.jpg');
+    expect(item.logoUrl, 'https://image.tmdb.org/t/p/w500/l.png');
   });
 
   test('catalog: pages append without repeats, genre restarts, end is detected', () async {
