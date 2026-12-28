@@ -26,6 +26,7 @@ void main() {
       (s.playbackSpeed, s.qualityHeight, s.audioLanguage, s.autoHideDelayMs, s.doubleTapIntervalSec),
       (1.0, 0, null, 5000, 10),
     );
+    expect(s.volumeBoost, 100);
     expect(s.backgroundPlayEnabled && s.pipButtonEnabled && s.matchRefreshRate, isTrue);
     s
       ..setPlaybackSpeed(9)
@@ -33,13 +34,14 @@ void main() {
       ..setAudioLanguage('en')
       ..setAutoHideDelayMs(99999)
       ..setDoubleTapIntervalSec(20)
+      ..setVolumeBoost(999)
       ..setBackgroundPlayEnabled(false)
       ..load();
     expect(
       (s.playbackSpeed, s.qualityHeight, s.audioLanguage, s.autoHideDelayMs, s.doubleTapIntervalSec),
       (5.0, 720, 'en', 8000, 15),
     );
-    expect(s.backgroundPlayEnabled, isFalse);
+    expect((s.backgroundPlayEnabled, s.volumeBoost), (false, 300));
     s
       ..setQualityHeight(-1080)
       ..setAudioLanguage('  ')

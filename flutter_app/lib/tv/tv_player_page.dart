@@ -7,11 +7,13 @@ import 'package:video_player/video_player.dart';
 import '../core/player/player_helpers.dart';
 import '../core/store/auth_session_store.dart';
 import '../core/store/player_appearance_store.dart';
+import '../core/store/player_settings_store.dart';
 import '../l10n/strings.dart';
 import '../mobile/media_widgets.dart' show Spinner;
 import '../mobile/subtitle_sheet.dart' show subtitleLabel;
 import '../playback/playback_session.dart';
 import '../playback/player_engine.dart';
+import '../playback/volume_boost.dart';
 import '../ui/app_colors.dart';
 import '../ui/subtitle_overlay.dart';
 import '../ui/verification_overlay.dart';
@@ -21,7 +23,7 @@ import 'tv_appearance.dart';
 import 'tv_subtitle_panel.dart';
 import 'tv_widgets.dart';
 
-enum _Panel { none, subtitles, speed, position }
+enum _Panel { none, subtitles, speed, volume, position }
 
 class TvPlayerPage extends StatefulWidget {
   const TvPlayerPage(this.target, {super.key, this.session});
@@ -147,7 +149,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
       case _Panel.subtitles:
         if (!(_panelKey.currentState?.back() ?? false)) _closePanel();
         return;
-      case _Panel.speed: return _closePanel();
+      case _Panel.speed || _Panel.volume: return _closePanel();
       case _Panel.none:
     }
     if (_nextCard) return _session.dismissNext();
@@ -313,6 +315,7 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
           key: _panelKey, session: _session, onClose: _closePanel,
           onEditPosition: () => _openPanel(_Panel.position)),
       if (_panel == _Panel.speed) _speed(s),
+      if (_panel == _Panel.volume) _volume(s),
       if (_panel == _Panel.position)
         TvPositionEditor(
           onClose: _closePanel, cues: _engine.cues.at(_engine.position.value)),
@@ -371,6 +374,10 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
             TvButton(
               label: PlaybackSpeed.format(_engine.speed), icon: Icons.speed,
               onPressed: () => _openPanel(_Panel.speed)),
+            if (VolumeBoost.supported)
+              TvButton(
+                label: '${PlayerSettingsStore.instance.volumeBoost}%', icon: Icons.volume_up,
+                onPressed: () => _openPanel(_Panel.volume)),
           ]),
         ])));
   }
@@ -424,6 +431,27 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
             _closePanel();
           }),
     ]));
+
+  Widget _volume(S s) {
+    final current = PlayerSettingsStore.instance.volumeBoost;
+    return TvSidePanel(
+      width: 280,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+        Text(s.volumeBoost,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        for (final v in PlayerSettingsStore.volumeBoostOptions)
+          TvButton(
+            label: s.volumeBoostLabel(v), selected: v == current, autofocus: v == current,
+            onPressed: () async {
+              await _engine.setVolumeBoost(v);
+              // The panel stays open to say why nothing changed.
+              if (mounted && !_engine.boostFailed) _closePanel();
+            }),
+        if (_engine.boostFailed)
+          Text(s.volumeBoostFailed,
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      ]));
+  }
 
   Widget _error(S s) => FocusScope(
     child: Center(

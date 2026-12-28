@@ -31,9 +31,10 @@ flutter test integration_test -d macos   # the real player and security check
 ```
 
 Windows and Linux are built and tried by `.github/workflows/desktop.yml`; the files are
-under "Artifacts" of each run. To build them yourself, run `tools/desktop_video.sh` first. It
+under "Artifacts" of each run. To build them yourself, run `tools/mdk_player.sh` first. It
 adds their video player (`fvp`) to `pubspec.yaml`, which is not committed because it would add
-about 10 MB to every other app.
+about 10 MB to the Android apps. The iPhone and Mac apps use that player only while the volume
+is boosted; without the script they do not offer the boost. `tools/release.sh` adds it by itself.
 
 Only Android has flavors; the others run the mobile interface, or the TV one with
 `--dart-define=APP_FORM=tv` (handy for trying it without a TV).

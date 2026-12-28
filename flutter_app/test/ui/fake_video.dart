@@ -1,7 +1,26 @@
 import 'dart:async';
 
+import 'package:filter_player/filter_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+class FakeFilterPlayer implements FilterPlayer {
+  FakeFilterPlayer({required this.isDefault});
+  @override
+  final bool isDefault;
+  bool used = false, refuses = false;
+  String graph = '';
+
+  @override
+  void use(bool on) {
+    used = on;
+    graph = '';
+  }
+
+  @override
+  void setAudioFilter(int playerId, String graph) =>
+      refuses ? throw StateError('no boost') : this.graph = graph;
+}
 
 /// A video whose seeks take a moment, as real ones do.
 class FakeVideo extends VideoPlayerPlatform {
@@ -11,6 +30,7 @@ class FakeVideo extends VideoPlayerPlatform {
   Duration length = const Duration(seconds: 40);
   Duration at = Duration.zero;
   bool playing = false;
+  double volume = 1;
   final log = <String>[];
 
   @override
@@ -20,6 +40,7 @@ class FakeVideo extends VideoPlayerPlatform {
     events = StreamController<VideoEvent>();
     at = Duration.zero;
     playing = false;
+    volume = 1;
     opened++;
     events.add(VideoEvent(
       eventType: VideoEventType.initialized,
@@ -53,7 +74,9 @@ class FakeVideo extends VideoPlayerPlatform {
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
-  Future<void> setVolume(int playerId, double volume) async {}
+  Future<void> setVolume(int playerId, double volume) async {
+    this.volume = volume;
+  }
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async {}
   @override

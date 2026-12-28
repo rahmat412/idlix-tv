@@ -1,0 +1,7 @@
+name: filter_player
+description: How the app reaches a video player that can change the sound, if one is built in.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0

@@ -1,3 +1,4 @@
+import 'package:filter_player/filter_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:idlix/core/models/catalog.dart';
@@ -19,6 +20,7 @@ import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_progress_api.dart';
 import '../support.dart';
+import 'fake_video.dart';
 
 Future<void> _pump(WidgetTester t, Widget child, {double textScale = 1}) async {
   t.view.physicalSize = const Size(360, 740);
@@ -135,6 +137,8 @@ void main() {
     ('settings', const SettingsPage()), ('account', const AccountPage()),
   ]) {
     testWidgets('$name scrolls to the end without overflow at large text', (t) async {
+      FilterPlayer.instance = FakeFilterPlayer(isDefault: true);
+      addTearDown(() => FilterPlayer.instance = null);
       t.view.physicalSize = const Size(360, 740);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);

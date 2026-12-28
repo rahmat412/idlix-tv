@@ -325,6 +325,10 @@ class S {
   String get aspectStretch => _t('Stretch', 'Regang');
   String get autoHideDelay => _t('Auto-hide controls', 'Sembunyikan kontrol otomatis');
   String autoHideSeconds(int a1) => _t('$a1 seconds', '$a1 detik');
+  String get volumeBoost => _t('Volume boost', 'Penguat volume');
+  String get volumeBoostNormal => _t('Normal', 'Normal');
+  String get volumeBoostFailed => _t('This device cannot boost the volume', 'Perangkat ini tidak dapat menguatkan volume');
+  String volumeBoostLabel(int percent) => percent == 100 ? volumeBoostNormal : '$percent%';
   String get doubleTapInterval => _t('Double-tap seek step', 'Langkah lompat ketuk ganda');
   String doubleTapSeconds(int a1) => _t('$a1 seconds', '$a1 detik');
   String seekPreview(Object a1) => _t('Seek to $a1', 'Lompat ke $a1');

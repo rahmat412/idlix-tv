@@ -10,6 +10,7 @@ import 'package:idlix/core/store/prefs.dart';
 import 'package:idlix/platform/desktop_web_view.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/playback/player_engine.dart';
+import 'package:idlix/playback/volume_boost.dart';
 import 'package:idlix/ui/app_colors.dart';
 import 'package:idlix/ui/verification_overlay.dart';
 import 'package:integration_test/integration_test.dart';
@@ -72,6 +73,16 @@ void main() {
     expect(engine.durationMs, greaterThan(600000));
     expect(engine.controller!.value.size.width, greaterThan(0));
     expect(engine.qualities, isNotEmpty);
+
+    if (VolumeBoost.supported) {
+      final before = engine.position.value;
+      await engine.setVolumeBoost(200);
+      expect(engine.boostFailed, isFalse);
+      await until(t, () => engine.position.value > before + 2000 || session.error != null,
+        'going on with the sound boosted');
+      healthy();
+      expect(engine.position.value, lessThan(before + 20000));
+    }
 
     await engine.seekTo(300000);
     await until(t, () => engine.position.value > 301000 || session.error != null, 'skipping');

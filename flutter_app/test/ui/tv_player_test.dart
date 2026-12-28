@@ -1,3 +1,4 @@
+import 'package:filter_player/filter_player.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/playback/playback_session.dart';
+import 'package:idlix/playback/volume_boost.dart';
 import 'package:idlix/tv/tv_player_page.dart';
 import 'package:idlix/tv/tv_subtitle_panel.dart';
 import 'package:idlix/tv/tv_widgets.dart';
@@ -181,6 +183,69 @@ void main() {
     expect(find.byType(TvSubtitlePanel), findsNothing);
     expect(button(), 'Pause', reason: 'focus comes back to the controls');
     expect(t.takeException(), isNull);
+  });
+
+  group('volume boost', () {
+    late FakeFilterPlayer filters;
+    void hasPlayer({required bool isDefault}) =>
+        FilterPlayer.instance = filters = FakeFilterPlayer(isDefault: isDefault);
+    tearDown(() => FilterPlayer.instance = null);
+
+    Future<void> choose(WidgetTester t, String from, String to, int steps) async {
+      await press(t, LogicalKeyboardKey.arrowRight, 5);
+      expect(button(), from);
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+      await press(t, steps > 0 ? LogicalKeyboardKey.arrowDown : LogicalKeyboardKey.arrowUp,
+        steps.abs());
+      expect(button(), to);
+      await press(t, LogicalKeyboardKey.select);
+      await settle(t);
+      await settle(t);
+    }
+
+    testWidgets('changes the sound at once and stays for the next video', (t) async {
+      hasPlayer(isDefault: true);
+      final session = await open(t);
+      await choose(t, '100%', '200%', 2);
+      expect((filters.graph, video.opened), (VolumeBoost.filter(200), 1));
+      expect(button(), 'Pause', reason: 'the panel closed');
+
+      await session.retry();
+      await settle(t);
+      await settle(t);
+      expect((filters.graph, video.opened), (VolumeBoost.filter(200), 2));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('changes player where needed, at the same place in the video', (t) async {
+      hasPlayer(isDefault: false);
+      await open(t);
+      expect(filters.used, isFalse);
+      video.at = const Duration(seconds: 20);
+      await t.pump(const Duration(seconds: 1));
+      await choose(t, '100%', '200%', 2);
+      expect((filters.used, filters.graph), (true, VolumeBoost.filter(200)));
+      expect((video.opened, video.at.inSeconds, video.playing), (2, 20, true));
+
+      await choose(t, '200%', '300%', 1);
+      expect((filters.graph, video.opened), (VolumeBoost.filter(300), 2));
+
+      await choose(t, '300%', 'Normal', -3);
+      expect((filters.used, filters.graph, video.opened), (false, '', 3));
+      expect(video.at.inSeconds, 20);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a refusal is explained and the video plays on', (t) async {
+      hasPlayer(isDefault: true);
+      await open(t);
+      filters.refuses = true;
+      await choose(t, '100%', '200%', 2);
+      expect(find.text(S.current.volumeBoostFailed), findsOneWidget);
+      expect(video.playing, isTrue);
+      expect(t.takeException(), isNull);
+    });
   });
 
   testWidgets('seek bar is reachable after the controls were hidden', (t) async {

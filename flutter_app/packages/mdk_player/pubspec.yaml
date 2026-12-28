@@ -1,0 +1,28 @@
+name: mdk_player
+description: The video player for Windows and Linux, and for boosted sound on Apple devices. Added by tools/mdk_player.sh.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: '>=3.50.0' # Without a minimum version Flutter skips dartPluginClass.
+
+dependencies:
+  flutter:
+    sdk: flutter
+  filter_player:
+    path: ../filter_player
+  fvp: 0.41.0
+  video_player_platform_interface: ^6.9.0
+
+flutter:
+  plugin:
+    platforms:
+      ios:
+        dartPluginClass: MdkPlayer
+      linux:
+        dartPluginClass: MdkPlayer
+      macos:
+        dartPluginClass: MdkPlayer
+      windows:
+        dartPluginClass: MdkPlayer

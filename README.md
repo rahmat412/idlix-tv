@@ -95,7 +95,7 @@ flutter run --flavor tv         # Android TV
 flutter run -d macos            # Mac
 ```
 
-Untuk Windows dan Linux, jalankan `tools/desktop_video.sh` sekali lebih dulu. Skrip itu menambahkan pemutar video desktop ke `pubspec.yaml`; perubahannya jangan di-commit.
+Untuk Windows dan Linux, jalankan `tools/mdk_player.sh` sekali lebih dulu. Skrip itu menambahkan pemutar video desktop ke `pubspec.yaml`; perubahannya jangan di-commit.
 
 Memasang ke Android TV lewat ADB:
 
