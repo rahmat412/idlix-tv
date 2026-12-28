@@ -65,30 +65,38 @@ class IdlixRepository {
     return r.json;
   }
 
-  Future<MediaPage> movies({int page = 1, String? sort, String? genre}) async => MediaPage.fromJson(
-    await _getJson('/api/movies', {'page': page, 'limit': 20, 'sort': sort, 'genre': genre}),
-  );
+  Future<MediaPage> movies({int page = 1, String? sort, String? genre, String? theme}) async =>
+      MediaPage.fromJson(await _getJson('/api/movies', {
+        'page': page, 'limit': 20, 'sort': sort, 'genre': genre, 'theme': theme,
+      }));
 
   Future<MediaPage> series({int page = 1, String? sort, String? genre}) async => MediaPage.fromJson(
     await _getJson('/api/series', {'page': page, 'limit': 20, 'sort': sort, 'genre': genre}),
     defaultType: 'tv_series',
   );
 
-  /// What the website shows in its banner.
-  Future<List<MediaItem>> featured() async {
-    final sections = asList((await _getJson('/api/homepage'))['above'], (s) => s);
-    return [
-      for (final s in sections)
-        if (s['type'] == 'featured')
-          for (final e in asList(s['data'], (e) => e))
-            if (asMap(e['content']) case final content?)
-              MediaItem.fromJson({
-                ...content,
-                'contentType': e['contentType'],
-                'backdropPath': e['backdropOverride'] ?? content['backdropPath'],
-              }),
-    ];
-  }
+  /// Films and series together. Only this list can be filtered by network.
+  Future<MediaPage> browse({
+    int page = 1, String? network, String? genre, String? excludeGenre,
+    String? country, String? language,
+  }) async => MediaPage.fromJson(await _getJson('/api/browse', {
+    'page': page, 'limit': 20, 'sort': 'latest', 'network': network, 'genre': genre,
+    'excludeGenre': excludeGenre, 'country': country, 'language': language,
+  }));
+
+  /// The banner and rows of the website's home page.
+  Future<Json> homepage() => _getJson('/api/homepage');
+
+  /// Sets of titles that belong together, best known first.
+  Future<List<Json>> collections() async =>
+      asList((await _getJson('/api/collections/page', {'limit': 20}))['collections'], (c) => c);
+
+  /// All parts of a collection on one page, in the order to watch them.
+  Future<MediaPage> collection(String slug) async => MediaPage(items: [
+    for (final part in asList(
+      (await _getJson('/api/collections/${Uri.encodeComponent(slug)}'))['sections'], (s) => s))
+      ...asList(part['items'], MediaItem.fromJson),
+  ]);
 
   /// The ten most watched films and series of the week, in order.
   Future<List<MediaItem>> topTen() async =>

@@ -11,6 +11,7 @@ import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/site_home.dart';
 import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/catalog_page.dart';
 import 'package:idlix/mobile/detail_controller.dart';
@@ -22,6 +23,7 @@ import 'package:idlix/mobile/media_widgets.dart';
 import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
 import 'package:idlix/ui/ranked.dart';
+import 'package:idlix/ui/tile_art.dart';
 import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_my_list_api.dart';
@@ -87,12 +89,12 @@ void main() {
       addTearDown(t.view.reset);
       final feed = HomeFeed(
         [FeedRow.of('Top', () async => titles('Best', 10), ranked: true)],
-        featured: () async => [
+        site: () async => SiteHome(featured: [
           for (final m in titles('Star', 2))
             MediaItem(
               id: m.id, title: m.title, slug: m.slug, overview: 'Long story. ' * 60,
               genres: const [Genre(name: 'Science Fiction'), Genre(name: 'Adventure')]),
-        ]);
+        ]));
       await t.pumpWidget(MaterialApp(
         theme: buildTheme(),
         builder: (c, w) => MediaQuery(
@@ -200,6 +202,38 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Halfway'), findsNothing);
   });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('home opens the list behind a row and a tile (text x$scale)', (t) async {
+      final asked = <String>[];
+      Listing list(String name) => Listing(name, (page) async {
+        asked.add('$name $page');
+        return MediaPage(items: titles('$name$page-', 20), page: page, totalPages: 3);
+      });
+      await _pump(t, HomePage(onOpenDownloads: () {}, feed: HomeFeed(
+        [FeedRow.site('', (h) => h.above)],
+        site: () async => SiteHome(above: [
+          HomeSection('Networks', tiles: [HomeTile(list('HBO'), color: AppColors.red)]),
+          HomeSection('Christmas', items: titles('x', 4), more: list('Christmas')),
+        ]))), textScale: scale);
+      final page = find.byType(Scrollable).first;
+      for (final (tap, name) in [
+        (find.byType(TileArt), 'HBO'), (find.text(S.current.seeAll), 'Christmas'),
+      ]) {
+        await t.scrollUntilVisible(tap, 200, scrollable: page);
+        await t.tap(tap);
+        await t.pumpAndSettle();
+        expect(find.text('${name}1- 1'), findsOneWidget);
+        final grid = find.byType(PosterGrid);
+        await t.drag(grid, const Offset(0, -3000));
+        await t.pumpAndSettle();
+        expect(asked, contains('$name 2'));
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('home shows My List even offline', (t) async {
     useMyList(FakeMyListApi()..titles = titles('Saved', 2));

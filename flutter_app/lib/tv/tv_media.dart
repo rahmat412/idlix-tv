@@ -5,21 +5,25 @@ import '../core/models/watch_history_item.dart';
 import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../features/home_feed.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
+import '../mobile/detail_controller.dart' show DetailArgs;
 import '../mobile/media_widgets.dart' show historySubtitle;
 import '../playback/playback_session.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
+import '../ui/tile_art.dart';
 import '../ui/title_logo.dart';
 import 'tv_detail_page.dart';
+import 'tv_listing_page.dart';
 import 'tv_player_page.dart';
 import 'tv_widgets.dart';
 
 void openTvDetail(BuildContext context, MediaItem m) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) => TvDetailPage(series: m.isSeries, slug: m.slug)));
+      builder: (_) => TvDetailPage(DetailArgs.media(m))));
 
 Future<void> openTvPlayer(BuildContext context, PlaybackTarget target) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
@@ -67,20 +71,22 @@ class TvMyListButton extends StatelessWidget {
 class TvPosterCard extends StatelessWidget {
   const TvPosterCard(this.item, {
     super.key, this.width = 135, this.height = 200, this.showType = false, this.focusNode,
+    this.autofocus = false,
   });
   final MediaItem item;
   final double? width, height;
   final FocusNode? focusNode;
+  final bool autofocus;
 
   /// Without a quality badge, says whether this is a film or a series.
   final bool showType;
 
-  String? get _badge => item.quality.orNull ??
+  String? get _badge => item.badge ??
       (!showType ? null : item.isSeries ? 'SERIES' : 'MOVIE');
 
   @override
   Widget build(BuildContext context) => TvCard(
-    width: width, height: height, focusNode: focusNode,
+    width: width, height: height, focusNode: focusNode, autofocus: autofocus,
     onPressed: () => openTvDetail(context, item),
     child: Stack(fit: StackFit.expand, children: [
       NetImage(item.posterUrl),
@@ -271,10 +277,10 @@ class _Placeholders extends StatelessWidget {
 
 /// Hero plus rows: Home, Movies and Series.
 class TvFeedPage extends StatefulWidget {
-  const TvFeedPage(this.rows, {super.key, this.feed, this.featured, this.history, this.myList});
+  const TvFeedPage(this.rows, {super.key, this.feed, this.site, this.history, this.myList});
   final List<FeedRow> rows;
   final HomeFeed? feed;
-  final TitlesLoader? featured;
+  final Future<SiteHome> Function()? site;
 
   /// Shown under the hero on Home.
   final ValueNotifier<List<WatchHistoryItem>>? history;
@@ -285,7 +291,16 @@ class TvFeedPage extends StatefulWidget {
 }
 
 class _TvFeedPageState extends State<TvFeedPage> {
-  late final _feed = widget.feed ?? HomeFeed(widget.rows, featured: widget.featured);
+  Widget _seeAll(Listing more) => TvCard(
+    width: 135, height: 200,
+    onPressed: () => openTvListing(context, more),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 8, children: [
+      const Icon(Icons.arrow_forward, size: 28),
+      Text(S.current.seeAll,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+    ]));
+
+  late final _feed = widget.feed ?? HomeFeed(widget.rows, site: widget.site);
 
   @override
   void initState() {
@@ -325,7 +340,7 @@ class _TvFeedPageState extends State<TvFeedPage> {
                   label: s.retry, icon: Icons.refresh, autofocus: true,
                   style: TvButtonStyle.primary, onPressed: _feed.load),
               ]))
-          else
+          else if (_feed.banner.isNotEmpty)
             TvReveal(child: TvHero(_feed.banner.first)),
           if (history.isNotEmpty)
             TvRow(title: s.continueWatching, height: 147, children: [
@@ -335,13 +350,19 @@ class _TvFeedPageState extends State<TvFeedPage> {
             TvRow(title: s.myList, height: 212, children: [
               for (final m in myList) TvPosterCard(m, key: ValueKey((m.isSeries, m.slug))),
             ]),
-          for (final (row, items) in _feed.content)
-            TvRow(title: row.title, height: 212, children: [
-              for (final (i, m) in items.indexed)
+          for (final row in _feed.content)
+            TvRow(title: row.title, height: row.tiles.isEmpty ? 212 : 122, children: [
+              for (final t in row.tiles)
+                TvCard(
+                  width: 196, height: 110,
+                  onPressed: () => openTvListing(context, t.listing),
+                  child: TileArt(t, fontSize: 15)),
+              for (final (i, m) in row.items.indexed)
                 if (row.ranked)
                   Ranked(i + 1, posterHeight: 200, key: ValueKey(m.id), child: TvPosterCard(m))
                 else
                   TvPosterCard(m, key: ValueKey(m.id)),
+              if (row.more case final more?) _seeAll(more),
             ]),
         ]);
     });

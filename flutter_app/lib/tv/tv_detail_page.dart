@@ -12,9 +12,8 @@ import 'tv_media.dart';
 import 'tv_widgets.dart';
 
 class TvDetailPage extends StatefulWidget {
-  const TvDetailPage({super.key, required this.series, required this.slug, this.controller});
-  final bool series;
-  final String slug;
+  const TvDetailPage(this.args, {super.key, this.controller});
+  final DetailArgs args;
   final DetailController? controller;
 
   @override
@@ -22,9 +21,12 @@ class TvDetailPage extends StatefulWidget {
 }
 
 class _TvDetailPageState extends State<TvDetailPage> {
-  late final _c = widget.controller ??
-      DetailController(DetailArgs(
-        contentType: widget.series ? 'series' : 'movie', slug: widget.slug));
+  late final _c = widget.controller ?? DetailController(widget.args);
+
+  /// The one that was asked for, while its season is shown.
+  Episode? get _episode =>
+      _c.episodes.firstWhereOrNull((e) => e.id == widget.args.contentId) ??
+      _c.episodes.firstOrNull;
 
   @override
   void initState() {
@@ -46,7 +48,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
         contentId: m.id, contentType: 'movie', title: m.title, slug: m.slug,
         posterUrl: m.posterUrl, backdropUrl: m.backdropUrl));
     } else if (d != null) {
-      final episode = e ?? _c.episodes.firstOrNull;
+      final episode = e ?? _episode;
       if (episode == null) return;
       openTvPlayer(context, PlaybackTarget.episode(
         seriesTitle: d.title, seriesSlug: d.slug, season: _c.season, episode: episode,
@@ -123,7 +125,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
             Row(spacing: 12, children: [
               if (canPlay)
                 TvButton(
-                  label: _c.isSeries ? s.playEpisode1 : s.playNow,
+                  label: _c.isSeries ? s.playEpisode(_episode?.episodeNumber ?? 1) : s.playNow,
                   icon: Icons.play_arrow, style: TvButtonStyle.primary,
                   autofocus: true, onPressed: _play),
               if (entry != null)

@@ -9,6 +9,7 @@ import 'package:idlix/core/repository/my_list.dart';
 import 'package:idlix/core/store/player_appearance_store.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/site_home.dart';
 import 'package:idlix/tv/tv_appearance.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/detail_controller.dart';
@@ -96,7 +97,7 @@ void main() {
     await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
         ? TvFeedPage(const [], myList: MyList.instance, feed: HomeFeed(
             [FeedRow.of('Top', () async => titles('Best', 10), ranked: true)],
-            featured: () async => titles('Star', 1)))
+            site: () async => SiteHome(featured: titles('Star', 1))))
         : const SizedBox()));
     await t.pumpAndSettle();
     await _press(t, _right);
@@ -111,6 +112,38 @@ void main() {
     await t.pumpAndSettle();
     expect(_focused<TvPosterCard>()?.item.id, 'Best10');
     expect(t.getRect(find.byWidget(_focused<TvPosterCard>()!)).right, lessThanOrEqualTo(960));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('home: tiles and See all open a list that the remote can walk through', (t) async {
+    Listing list(String name) => Listing(name, (page) async =>
+        MediaPage(items: titles('$name$page-', 20), page: page, totalPages: 3));
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], feed: HomeFeed(
+            [FeedRow.site('', (h) => h.above)],
+            site: () async => SiteHome(featured: titles('Star', 1), above: [
+              HomeSection('Networks', tiles: [HomeTile(list('HBO'))]),
+              HomeSection('Christmas', items: titles('x', 2), more: list('Christmas')),
+            ])))
+        : const SizedBox()));
+    await t.pumpAndSettle();
+    await _press(t, _down);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvPosterCard>()?.item.id, 'HBO1-1');
+    await _press(t, _down, 7);
+    await t.pumpAndSettle();
+    final reached = _focused<TvPosterCard>()!;
+    expect(reached.item.id, startsWith('HBO2-'), reason: 'the next page is loaded in time');
+    expect(t.getRect(find.byWidget(reached)).bottom, lessThanOrEqualTo(540));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(_focused<TvCard>(), isNotNull, reason: 'back on the tile');
+    await _press(t, _down);
+    await _press(t, _right, 3);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvPosterCard>()?.item.id, 'Christmas1-1');
     expect(t.takeException(), isNull);
   });
 
@@ -134,8 +167,10 @@ void main() {
   testWidgets('detail: My List is next to Play and explains a full list', (t) async {
     final api = FakeMyListApi();
     useMyList(api);
-    await _pumpTv(t, TvDetailPage(series: false, slug: 'film', controller: DetailController(
-      const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
+    await _pumpTv(t, TvDetailPage(
+      const DetailArgs(contentType: 'movie', slug: 'film'),
+      controller: DetailController(
+        const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
     expect(_focused<TvButton>()?.icon, Icons.play_arrow);
     await _press(t, _right);
     expect(_focused<TvButton>()?.label, S.current.myList);

@@ -5,13 +5,16 @@ import '../core/models/watch_history_item.dart';
 import '../core/repository/my_list.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/util/text.dart';
+import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
+import '../ui/tile_art.dart';
 import 'detail_controller.dart';
 import 'detail_page.dart';
+import 'listing_page.dart';
 
 void openDetail(BuildContext context, DetailArgs args) =>
     Navigator.of(context, rootNavigator: true).push(DetailPage.route(args));
@@ -41,7 +44,7 @@ class PosterCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: Stack(fit: StackFit.expand, children: [
               NetImage(item.posterUrl),
-              if (item.quality.isNotBlank)
+              if (item.badge case final badge?)
                 Positioned(
                   top: 6, right: 6,
                   child: Container(
@@ -49,7 +52,7 @@ class PosterCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.red.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(4)),
-                    child: Text(item.quality!.toUpperCase(),
+                    child: Text(badge.toUpperCase(),
                       style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)))),
               if ((double.tryParse(item.rating) ?? 0) > 0)
                 Positioned(
@@ -108,18 +111,62 @@ class PosterGrid extends StatelessWidget {
 }
 
 class RowTitle extends StatelessWidget {
-  const RowTitle(this.text, {super.key});
+  const RowTitle(this.text, {super.key, this.more});
   final String text;
+  final Listing? more;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
-    child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)));
+  Widget build(BuildContext context) => InkWell(
+    onTap: more == null ? null : () => openListing(context, more!),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+      child: Row(children: [
+        Expanded(
+          child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+        if (more != null) ...[
+          const SizedBox(width: 12),
+          Text(S.current.seeAll,
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
+        ],
+      ])));
+}
+
+class TileRow extends StatelessWidget {
+  const TileRow(this.title, this.tiles, {super.key});
+  final String title;
+  final List<HomeTile> tiles;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      RowTitle(title),
+      SizedBox(
+        height: 90,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: tiles.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
+          itemBuilder: (_, i) => SizedBox(
+            width: 160,
+            child: Material(
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(8),
+              child: Stack(fit: StackFit.expand, children: [
+                TileArt(tiles[i]),
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(onTap: () => openListing(context, tiles[i].listing))),
+              ]))))),
+    ]);
 }
 
 class PosterRow extends StatelessWidget {
-  const PosterRow(this.title, this.items, {super.key, this.ranked = false});
+  const PosterRow(this.title, this.items, {super.key, this.ranked = false, this.more});
   final String title;
+  final Listing? more;
 
   /// Null while loading.
   final List<MediaItem>? items;
@@ -129,7 +176,7 @@ class PosterRow extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      RowTitle(title),
+      RowTitle(title, more: more),
       SizedBox(
         height: 188 + MediaQuery.textScalerOf(context).scale(12) * 1.5,
         child: ListView.separated(

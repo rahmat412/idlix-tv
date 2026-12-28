@@ -6,6 +6,7 @@ import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/site_home.dart';
 import 'package:idlix/tv/scrub.dart';
 
 import 'support.dart';
@@ -20,7 +21,7 @@ void main() {
           MediaPage(items: titles('m', 2)),
       series: ({int page = 1, String? sort, String? genre}) async => throw StateError('x'));
     await f.load();
-    expect(f.content.map((r) => r.$1.title), ['A']);
+    expect(f.content.map((r) => r.title), ['A']);
     expect(f.error, isNull);
   });
 
@@ -32,7 +33,7 @@ void main() {
           MediaPage(items: titles('m', 9)),
       series: ({int page = 1, String? sort, String? genre}) async =>
           MediaPage(items: titles('s', 9)),
-      featured: () async => featured.isEmpty ? throw StateError('x') : featured);
+      site: () async => featured.isEmpty ? throw StateError('x') : SiteHome(featured: featured));
     addTearDown(f.dispose);
     featured = [];
     await f.load();
@@ -54,7 +55,7 @@ void main() {
       movies: ({int page = 1, String? sort, String? genre}) async =>
           MediaPage(items: titles('m', 2)));
     addTearDown(f.dispose);
-    Iterable<String> rows() => f.content.map((r) => '${r.$1.title} ${r.$2.first.id}');
+    Iterable<String> rows() => f.content.map((r) => '${r.title} ${r.items.first.id}');
     await f.load();
     expect(rows(), ['Films m1']);
     account.setAuthenticated(const IdlixUser(id: 'a'));

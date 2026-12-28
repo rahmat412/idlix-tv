@@ -8,6 +8,9 @@ class S {
   final bool _id;
   String _t(String en, String id) => _id ? id : en;
 
+  /// For texts that the website sends in both languages.
+  String pick(String en, String id) => _t(en, id);
+
   String downloadGroupEpisodes(String title, int n) =>
       _t('$title • $n ${n == 1 ? 'episode' : 'episodes'}', '$title • $n episode');
   String get appName => _t('IDLIX', 'IDLIX');
@@ -22,11 +25,26 @@ class S {
   String get play => _t('Play', 'Putar');
   String get pauseLabel => _t('Pause', 'Jeda');
   String get playNow => _t('Play Now', 'Putar Sekarang');
-  String get playEpisode1 => _t('Play Episode 1', 'Putar Episode 1');
+  String playEpisode(int a1) => _t('Play Episode $a1', 'Putar Episode $a1');
   String get moreInfo => _t('More Info', 'Info Lengkap');
   String get trendingNow => _t('Trending Now', 'Sedang Tren Sekarang');
   String get topTen => _t('Top 10 This Week', '10 Teratas Minggu Ini');
   String get recommended => _t('Recommended for You', 'Rekomendasi untuk Anda');
+  String get seeAll => _t('See all', 'Lihat semua');
+  String get networks => _t('Networks', 'Jaringan');
+  String networkOriginals(String a1) => _t('$a1 Originals', 'Original $a1');
+  String get collections => _t('Collections', 'Koleksi Pilihan');
+  String get addedMovies => _t('Recently Added Movies', 'Film Baru Ditambahkan');
+  String get addedSeries => _t('Recently Added Series', 'Serial Baru Ditambahkan');
+  String get addedEpisodes => _t('Recently Added Episodes', 'Episode Baru Ditambahkan');
+  String? category(String slug) => switch (slug) {
+    'korean-drama' => _t('Korean Drama', 'Drama Korea'),
+    'chinese-drama' => _t('Chinese Drama', 'Drama China'),
+    'japanese-drama' => _t('Japanese Drama', 'Drama Jepang'),
+    'thai-drama' => _t('Thai Drama', 'Drama Thailand'),
+    'anime' => 'Anime',
+    _ => null,
+  };
   String get popularMovies => _t('Popular Movies', 'Film Populer');
   String get popularMoviesIndonesia => _t('Popular Movies', 'Film Populer di Indonesia');
   String get popularSeries => _t('Popular TV Series', 'Serial TV Terpopuler');
