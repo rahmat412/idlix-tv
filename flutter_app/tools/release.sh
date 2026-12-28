@@ -1,18 +1,29 @@
-#!/bin/sh
-# Builds every file for a release into flutter_app/dist:
-#   com.idlix.mobile.apk  Android phones
-#   com.idlix.tv.apk      Android TV
-#   com.idlix.macos.dmg   Mac, Apple Silicon and Intel
-# Usage: tools/release.sh [macos] [mobile] [tv]   (no names: all three)
-set -eu
+#!/bin/bash
+# Builds the files for a release into flutter_app/dist:
+#   com.idlix.mobile.apk     Android phones and tablets
+#   com.idlix.tv.apk         Android TV
+#   com.idlix.ios.ipa        iPhone and iPad, unsigned
+#   com.idlix.macos.dmg      Mac, Apple Silicon and Intel
+#   com.idlix.tizen.wgt      Samsung TV test app, unsigned
+#   com.idlix.windows.zip    Windows (built on Windows)
+#   com.idlix.linux.tar.gz   Linux (built on Linux)
+# Usage: tools/release.sh [part...]   (no parts: everything this computer can build)
+set -euo pipefail
 cd "$(dirname "$0")/.."
-out=dist
+out=$PWD/dist
 mkdir -p "$out"
-[ $# -gt 0 ] || set -- macos mobile tv
 
-mac() {
+if [ $# -eq 0 ]; then
+  case $(uname -s) in
+    Darwin) set -- macos ios mobile tv tizen ;;
+    Linux) set -- linux ;;
+    *) set -- windows ;;
+  esac
+fi
+
+macos() {
   flutter build macos --release
-  app=build/macos/Build/Products/Release/IDLIX.app
+  local app=build/macos/Build/Products/Release/IDLIX.app stage
   codesign --verify --deep --strict "$app"
   stage=$(mktemp -d)
   cp -R "$app" "$stage/"
@@ -22,22 +33,54 @@ mac() {
   rm -r "$stage"
 }
 
+ios() {
+  flutter build ios --release --no-codesign
+  local stage
+  stage=$(mktemp -d)
+  mkdir "$stage/Payload"
+  cp -R build/ios/iphoneos/Runner.app "$stage/Payload/"
+  rm -f "$out/com.idlix.ios.ipa"
+  (cd "$stage" && zip -qry "$out/com.idlix.ios.ipa" Payload)
+  rm -r "$stage"
+}
+
 apk() {
   # Phones and TVs are all ARM; leaving out Intel makes a smaller file.
   flutter build apk --release --flavor "$1" --target-platform android-arm,android-arm64
   cp "build/app/outputs/flutter-apk/app-$1-release.apk" "$out/com.idlix.$1.apk"
+  grep -qs '^storeFile' ../local.properties ||
+    echo "Note: no release key in ../local.properties, so $1 has a debug signature." >&2
+}
+
+tizen() {
+  ../tizen_probe/tools/package.sh
+  cp ../tizen_probe/build/com.idlix.tizen.wgt "$out/"
+}
+
+windows() {
+  tools/desktop_video.sh
+  flutter build windows --release
+  local app=build/windows/x64/runner/Release dll
+  # Not every PC has the C++ runtime.
+  for dll in msvcp140 vcruntime140 vcruntime140_1; do
+    cp "/c/Windows/System32/$dll.dll" "$app/"
+  done
+  rm -f "$out/com.idlix.windows.zip"
+  (cd "$app" && 7z a -bso0 "$(cygpath -w "$out/com.idlix.windows.zip")" .)
+}
+
+linux() {
+  tools/desktop_video.sh
+  flutter build linux --release
+  tar -C build/linux/x64/release --transform 's/^bundle/idlix/' \
+    -czf "$out/com.idlix.linux.tar.gz" bundle
 }
 
 for part in "$@"; do
   case $part in
-    macos) mac ;;
+    macos | ios | tizen | windows | linux) "$part" ;;
     mobile | tv) apk "$part" ;;
     *) echo "Unknown part: $part" >&2; exit 1 ;;
   esac
 done
-
-grep -qs '^storeFile' ../local.properties ||
-  echo "Note: no release key in ../local.properties, so the APKs have a debug signature." >&2
-cd "$out"
-shasum -a 256 com.idlix.* > SHA256SUMS.txt
-ls -lh
+ls -lh "$out"

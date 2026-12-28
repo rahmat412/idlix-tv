@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_info.dart';
+import 'core/config.dart';
 import 'core/net/api_client.dart';
 import 'core/repository/auth_repository.dart';
 import 'core/store/auth_session_store.dart';
@@ -17,6 +18,7 @@ import 'downloads/download_manager.dart';
 import 'downloads/download_store.dart';
 import 'l10n/strings.dart';
 import 'mobile/mobile_shell.dart';
+import 'platform/desktop_web_view.dart';
 import 'tv/tv_shell.dart';
 import 'ui/app_colors.dart';
 
@@ -46,7 +48,8 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   runApp(const IdlixApp());
 
-  // Neither may delay the first frame.
+  // None of these may delay the first frame.
+  unawaited(prepareWindowsWebView(AppConfig.backendUri.host, ApiClient.instance.dns.lookup));
   unawaited(AuthRepository.instance.bootstrap());
   unawaited(UpdateManager.instance.checkOnStartup(AppInfo.platform, AppInfo.version));
 }

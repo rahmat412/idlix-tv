@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:fullscreen_window/fullscreen_window.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/store/player_appearance_store.dart';
@@ -146,15 +147,27 @@ class _PositionEditorPageState extends State<PositionEditorPage> {
 
 const _window = MethodChannel('idlix/window');
 
+/// Desktops make the window fullscreen; phones hide the bars and turn.
+bool _windowFullscreen(bool on) {
+  if (Platform.isMacOS) {
+    unawaited(_window.invokeMethod('setFullscreen', on));
+  } else if (Platform.isWindows || Platform.isLinux) {
+    unawaited(FullScreenWindow.setFullScreen(on));
+  } else {
+    return false;
+  }
+  return true;
+}
+
 void enterFullscreen() {
-  if (Platform.isMacOS) return unawaited(_window.invokeMethod('setFullscreen', true));
+  if (_windowFullscreen(true)) return;
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   SystemChrome.setPreferredOrientations(
     const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
 }
 
 void exitFullscreen() {
-  if (Platform.isMacOS) return unawaited(_window.invokeMethod('setFullscreen', false));
+  if (_windowFullscreen(false)) return;
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
 }

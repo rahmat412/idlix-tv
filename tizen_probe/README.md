@@ -33,7 +33,7 @@ The port is open only while waiting, takes public `https` addresses only, and cl
 wrong codes. In the phone app, start a title and tap **Send to TV** at the top of the player.
 
 Tried on a computer with the iPhone simulator: a real title played. It is unencrypted H.264 and
-AAC in MPEG-TS. The address carries a time 60 minutes ahead, which looks like its expiry.
+AAC in MPEG-TS. The address stops working after 60 minutes, and this app cannot renew it.
 
 ## Try it on a computer
 
@@ -57,8 +57,11 @@ override the backend, the sample address and the phone code.
 5. **Build, install, open.**
 
        tools/package.sh <certificate profile>
-       tizen install -n IdlixTvTest.wgt -s <TV name> -- build
+       tizen install -n com.idlix.tizen.wgt -s <TV name> -- build
        tizen run -p IdlixProbe.TvTest -s <TV name>
+
+The `com.idlix.tizen.wgt` in a release is unsigned. Sign it with your own profile first:
+`tizen package -t wgt -s <certificate profile> -- com.idlix.tizen.wgt`.
 
 If the TV refuses the package or the first row says "launch refused", it may want a
 partner-level certificate for background services. That is a result too: note the message.
