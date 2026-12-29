@@ -24,7 +24,7 @@ Start-Process $env:APP
 
   /// Unpacks [archive] and leaves a helper behind that puts the new files in
   /// place and starts them once this app has closed.
-  static Future<void> prepare(String archive, {String? app, int? running}) async {
+  static Future<Process> prepare(String archive, {String? app, int? running}) async {
     final program = File(app ?? Platform.resolvedExecutable);
     final folder = program.parent.path;
     // Inside the folder of the app: shows that it may be changed at all.
@@ -38,7 +38,7 @@ Start-Process $env:APP
     if (result.exitCode != 0) throw FileSystemException('Not unpacked', archive);
     final from = await _folderOf(p.basename(program.path), unpacked);
 
-    await Process.start(
+    return Process.start(
       Platform.isWindows ? 'powershell' : 'sh',
       Platform.isWindows
           ? ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', _windows]
@@ -49,7 +49,9 @@ Start-Process $env:APP
         'FROM': from, 'TO': folder, 'UNPACKED': unpacked.path, 'APP': program.path,
       },
       workingDirectory: folder,
-      mode: ProcessStartMode.detached);
+      // PowerShell needs a console, which a detached program does not get. On
+      // Windows the helper outlives the app either way.
+      mode: Platform.isWindows ? ProcessStartMode.normal : ProcessStartMode.detached);
   }
 
   /// The Linux archive has everything in a folder, the Windows one does not.

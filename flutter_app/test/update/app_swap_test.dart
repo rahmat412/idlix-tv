@@ -49,7 +49,13 @@ void main() {
         : await Process.start('sleep', ['2']);
     // A closed process stays listed until its parent has asked how it ended.
     final closed = running.exitCode;
-    await AppSwap.prepare(archive, app: p.join(app.path, name), running: running.pid);
+    final helper = await AppSwap.prepare(
+      archive, app: p.join(app.path, name), running: running.pid);
+    final said = StringBuffer();
+    if (windows) {
+      helper.stdout.transform(systemEncoding.decoder).listen(said.write);
+      helper.stderr.transform(systemEncoding.decoder).listen(said.write);
+    }
     final library = File(p.join(app.path, 'data', 'lib.so'));
     expect(await library.readAsString(), 'old');
     await closed;
@@ -58,6 +64,7 @@ void main() {
     for (var i = 0; i < 150 && !await started.exists(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+    expect(await started.exists(), isTrue, reason: '$said');
     expect((await started.readAsString()).trim(), 'started');
     expect(await library.readAsString(), 'new');
     expect(await File(p.join(app.path, 'data', 'more', 'a.txt')).readAsString(), 'new');
