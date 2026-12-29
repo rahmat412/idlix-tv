@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../core/models/watch_party.dart';
 import '../core/repository/watch_parties.dart';
 import '../core/util/json.dart';
+import 'party_talk.dart';
 import 'playback_session.dart';
 import 'player_engine.dart';
 
@@ -26,6 +27,8 @@ class WatchParty extends ChangeNotifier {
   final PlayerEngine engine;
   final WatchPartiesApi _api;
   final DateTime Function() now;
+
+  late final talk = PartyTalk((type, fields) => _line?.send(type, fields));
 
   PartyRoom? room;
   PartyState state = PartyState.joining;
@@ -71,6 +74,7 @@ class WatchParty extends ChangeNotifier {
       ..removeListener(_onEngine)
       ..position.removeListener(_onEngine);
     _hangUp();
+    talk.dispose();
     super.dispose();
   }
 
@@ -109,6 +113,7 @@ class WatchParty extends ChangeNotifier {
     _messages = null;
     unawaited(_line?.close());
     _line = null;
+    if (!_disposed) talk.lineLost();
   }
 
   void _lost(PartyLine line) {
@@ -135,6 +140,7 @@ class WatchParty extends ChangeNotifier {
     if (asMap(data['room']) case final json?) {
       room = PartyRoom.fromJson(json, isHost: room?.isHost ?? false);
     }
+    talk.read(asString(message['type']), data);
     switch (message['type']) {
       case 'snapshot':
         state = PartyState.live;

@@ -1,10 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/comment.dart';
 import '../features/comments_feed.dart';
 import '../l10n/strings.dart';
 import 'app_colors.dart';
+import 'avatar.dart';
 import 'more_text.dart';
 import 'title_standing.dart';
 
@@ -70,7 +70,7 @@ class CommentView extends StatelessWidget {
     const body = TextStyle(fontSize: 13, height: 1.35, color: AppColors.text);
     final text = c.replyTo == null ? c.text : '@${c.replyTo} ${c.text}';
     return Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-      _Avatar(c, isReply ? 24 : 30),
+      Avatar(c.author, url: c.avatarUrl, size: isReply ? 24 : 30),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 1, children: [
           Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -104,31 +104,5 @@ class CommentView extends StatelessWidget {
             Text(text, style: body),
         ])),
     ]);
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar(this.comment, this.size);
-  final Comment comment;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = ColoredBox(
-      color: AppColors.redDark,
-      child: Center(
-        child: Text(comment.author.characters.firstOrNull?.toUpperCase() ?? '?',
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.bold))));
-    return ExcludeSemantics(
-      child: ClipOval(
-        child: SizedBox.square(
-          dimension: size,
-          child: switch (comment.avatarUrl) {
-            null => letter,
-            final url => CachedNetworkImage(
-              imageUrl: url, fit: BoxFit.cover,
-              placeholder: (_, _) => letter, errorWidget: (_, _, _) => letter),
-          })));
   }
 }

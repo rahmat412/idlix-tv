@@ -10,7 +10,7 @@ class PartyRoom {
     this.subtitle, this.slug, this.season, this.episode, this.backdropPath, this.host = '',
     this.people = 0, this.capacity = 0, this.isPrivate = false, this.isHost = false,
     this.isFull = false, this.hostPresent = true, this.status = 'active', this.startsAt,
-    this.reconnectBy,
+    this.reconnectBy, this.hostId = '',
   });
 
   /// Updates leave out whose room it is, so [isHost] says what was known before.
@@ -19,6 +19,7 @@ class PartyRoom {
     final route = Uri.tryParse(asString(content['route']))?.pathSegments ?? const [];
     return PartyRoom(
       id: asString(j['id']),
+      hostId: asString(j['hostId']),
       contentId: asString(content['id']),
       contentType: asString(content['type'], 'movie'),
       title: asString(content['title']),
@@ -40,7 +41,7 @@ class PartyRoom {
     );
   }
 
-  final String id, contentId, contentType, title, host, status;
+  final String id, hostId, contentId, contentType, title, host, status;
   final String? subtitle, slug, backdropPath;
   final int? season, episode;
   final int people, capacity;
@@ -100,4 +101,41 @@ class PartyPlayback {
 
   int positionAt(int serverTime) =>
       playing ? positionMs + (serverTime - this.serverTime) : positionMs;
+}
+
+class PartyPerson {
+  const PartyPerson({this.id = '', this.name = '', this.avatarUrl});
+  factory PartyPerson.fromJson(Json j) => PartyPerson(
+    id: asString(j['id']),
+    name: asStringOrNull(j['displayName']).orNull ?? asString(j['username']),
+    avatarUrl: avatarUrlOf(j['avatar']));
+  final String id, name;
+  final String? avatarUrl;
+}
+
+enum PartyMessageState { sending, sent, failed }
+
+class PartyMessage {
+  const PartyMessage({
+    required this.key, required this.text, required this.author,
+    this.state = PartyMessageState.sent,
+  });
+
+  static PartyMessage? fromJson(Json j) {
+    final text = asString(j['content']).trim();
+    return text.isEmpty
+        ? null
+        : PartyMessage(
+            key: asStringOrNull(j['clientMessageId']).orNull ?? asString(j['id']),
+            text: text, author: PartyPerson.fromJson(asMap(j['author']) ?? const {}));
+  }
+
+  /// Chosen by whoever wrote it, so that sending it twice shows it once.
+  final String key;
+  final String text;
+  final PartyPerson author;
+  final PartyMessageState state;
+
+  PartyMessage as(PartyMessageState state) =>
+      PartyMessage(key: key, text: text, author: author, state: state);
 }

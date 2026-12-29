@@ -6,6 +6,7 @@ import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/models/watch_party.dart';
 import 'package:idlix/core/repository/watch_parties.dart';
 import 'package:idlix/core/store/auth_session_store.dart';
+import 'package:idlix/core/util/json.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/home_page.dart';
@@ -121,9 +122,9 @@ void main() {
 
     testWidgets('a guest sees who hosts and cannot stop the film at $size (text x$scale)', (t) async {
       final line = await enter(t, size: size, textScale: scale);
-      expect(find.text(s.hostedBy('Eve')), findsOneWidget);
-      expect(find.text(s.watchingOf(2, 20)), findsOneWidget);
-      expect(find.text(s.hostControls), findsOneWidget);
+      expect(find.textContaining(s.hostedBy('Eve')), findsOneWidget);
+      expect(find.text(s.peopleIn(2)), findsOneWidget);
+      expect(find.textContaining(s.hostControls), findsOneWidget);
       expect(find.byTooltip(s.pauseLabel), findsNothing);
       expect(find.byTooltip(s.forward10s), findsNothing);
       expect(find.byTooltip(s.sendToTv), findsNothing);
@@ -132,7 +133,7 @@ void main() {
       await settle(t);
       expect(video.playing, isTrue);
       expect(t.takeException(), isNull);
-      await t.tap(find.text(s.leaveRoom));
+      await t.tap(find.byTooltip(s.leaveRoom));
       await settle(t);
       expect(find.text('home'), findsOneWidget);
       expect(line.closed, isTrue);
@@ -197,16 +198,16 @@ void main() {
 
   testWidgets('a host has all controls, and chooses to leave or to end', (t) async {
     final line = await enter(t, host: true);
-    expect(find.text(s.youHost), findsOneWidget);
-    expect(find.text(s.othersFollow), findsOneWidget);
+    expect(find.textContaining(s.youHost), findsOneWidget);
+    expect(find.textContaining(s.othersFollow), findsOneWidget);
     expect(find.byTooltip(s.forward10s), findsOneWidget);
     expect(line.told('playback.set'), isNotEmpty);
-    await t.tap(find.text(s.leaveRoom));
+    await t.tap(find.byTooltip(s.leaveRoom));
     await settle(t);
     await t.tap(find.text(s.cancel));
     await settle(t);
     expect(line.closed, isFalse);
-    await t.tap(find.text(s.leaveRoom));
+    await t.tap(find.byTooltip(s.leaveRoom));
     await settle(t);
     await t.tap(find.text(s.endRoom));
     await settle(t);
@@ -227,6 +228,110 @@ void main() {
     await t.tap(find.byTooltip(s.watchParty));
     await t.pumpAndSettle();
     expect(find.byType(WatchPartiesPage), findsOneWidget);
+  });
+
+  Json said(String text, {String key = 'k', String by = 'eve'}) => {
+    'id': 'id-$key', 'clientMessageId': key, 'content': text,
+    'createdAt': '2026-12-29T07:33:25.292Z',
+    'author': {'id': by, 'displayName': by == 'eve' ? 'Eve' : 'Ann', 'avatar': null},
+  };
+
+  for (final (size, scale) in [
+    (const Size(360, 740), 1.6), (const Size(740, 360), 1.6), (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('people write to each other at $size (text x$scale)', (t) async {
+      final line = await enter(t, size: size, textScale: scale);
+      expect(find.textContaining(s.noMessages), findsOneWidget);
+      line.say('chat.message', said('Hello there'));
+      await settle(t);
+      expect(find.textContaining('Hello there', findRichText: true), findsOneWidget);
+      await t.showKeyboard(find.byType(TextField));
+      t.view.viewInsets = FakeViewPadding(bottom: size.width < 1000 ? 200 : 0);
+      await t.enterText(find.byType(TextField), '  Hi m f ');
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await settle(t);
+      expect(t.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget, reason: 'F is a letter here');
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await settle(t);
+      expect(line.told('chat.send').single['body'], 'Hi m f');
+      expect(find.textContaining('Hi m f', findRichText: true), findsOneWidget);
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('beside the video, the chat can be hidden, and keeps what was typed', (t) async {
+    final line = await enter(t, host: true, size: const Size(1280, 800));
+    await t.enterText(find.byType(TextField), 'Half a');
+    final narrow = t.getSize(find.byType(MobilePlayerView)).width;
+    await t.tap(find.byTooltip(s.hideChat));
+    await settle(t);
+    expect(find.byType(TextField), findsNothing);
+    expect(t.getSize(find.byType(MobilePlayerView)).width, greaterThan(narrow));
+    expect(video.playing, isTrue);
+    line.say('chat.message', said('Hello'));
+    await settle(t);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await settle(t);
+    expect(find.textContaining('Hello', findRichText: true), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Half a');
+    expect(find.byTooltip(s.hideChat), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyC);
+    await settle(t);
+    line.say('room.ended', {'room': partyJson(status: 'ended')});
+    await settle(t);
+    expect(find.text(s.roomEnded), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('below the video, the chat stays', (t) async {
+    await enter(t, host: true);
+    expect(find.byTooltip(s.hideChat), findsNothing);
+  });
+
+  testWidgets('shows who is there, and what was not sent', (t) async {
+    final line = await enter(t);
+    line.say('snapshot', {
+      'room': {...partyJson(people: 4), 'hostId': 'eve'},
+      'participants': [said('')['author'], said('', by: 'ann')['author']],
+      'playback': {'positionSeconds': 30, 'status': 'playing', 'revision': 1},
+    });
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'Lost');
+    await t.pump();
+    await t.tap(find.byTooltip(s.send));
+    await t.pump(const Duration(seconds: 11));
+    expect(find.text(s.messageNotSent), findsOneWidget);
+    await t.tap(find.text(s.messageNotSent));
+    await t.pump();
+    final [first, again] = line.told('chat.send');
+    expect(again, first);
+    line.say('chat.ack', {'clientMessageId': again['clientMessageId']});
+    await settle(t);
+    await t.pump(const Duration(seconds: 11));
+    expect(find.text(s.messageNotSent), findsNothing);
+    await t.tap(find.text(s.peopleIn(4)));
+    await settle(t);
+    expect(find.text('Ann'), findsOneWidget);
+    expect(find.text(s.hostLabel), findsOneWidget);
+    expect(find.text(s.morePeople(2)), findsOneWidget);
+    line
+      ..say('participant.left', {'userId': 'ann', 'participantCount': 3})
+      ..say('participant.joined', {
+        'participant': {'id': 'bo', 'username': 'bo', 'displayName': null}, 'participantCount': 4});
+    await settle(t);
+    expect(find.text('Ann'), findsNothing);
+    expect(find.text('bo'), findsOneWidget);
+    expect(find.text(s.peopleIn(4)), findsOneWidget);
+    line.say('room.updated', {'room': partyJson(people: 2)});
+    await settle(t);
+    expect(find.text(s.peopleIn(2)), findsOneWidget);
+    expect(find.textContaining(s.morePeople(0).split('0').first), findsNothing);
+    expect(t.takeException(), isNull);
   });
 
   Future<void> press(WidgetTester t, LogicalKeyboardKey key, [int times = 1]) async {
@@ -287,7 +392,14 @@ void main() {
       await settle(t, 5);
       expect(video.playing, isTrue);
       expect(find.text(s.leaveRoom), findsNothing);
+      final hello = find.textContaining('Hello', findRichText: true);
+      line.say('chat.message', said('Hello'));
+      await settle(t);
+      expect(hello, findsOneWidget);
+      await t.pump(const Duration(seconds: 9));
+      expect(hello, findsNothing);
       await press(t, LogicalKeyboardKey.select);
+      expect(hello, findsOneWidget);
       expect(find.textContaining(s.watchingOf(2, 20)), findsOneWidget);
       expect(focused(), host ? s.pauseLabel : s.subtitlesOnOff(false));
       expect(video.playing, isTrue, reason: 'the first press only shows who is there');
@@ -295,7 +407,7 @@ void main() {
         await press(t, LogicalKeyboardKey.select);
         expect(video.playing, isFalse);
       }
-      await press(t, LogicalKeyboardKey.arrowRight, host ? 4 : 1);
+      await press(t, LogicalKeyboardKey.arrowRight, host ? 5 : 2);
       expect(focused(), s.leaveRoom);
       await press(t, LogicalKeyboardKey.select);
       if (host) {

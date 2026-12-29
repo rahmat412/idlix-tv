@@ -8,12 +8,14 @@ import '../core/models/watch_party.dart';
 import '../core/repository/watch_parties.dart';
 import '../l10n/strings.dart';
 import '../mobile/media_widgets.dart' show Spinner;
+import '../playback/party_talk.dart';
 import '../playback/playback_session.dart';
 import '../playback/player_engine.dart';
 import '../playback/watch_party.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/party_card.dart';
+import '../ui/party_chat.dart';
 import '../ui/starting_view.dart';
 import '../ui/subtitle_overlay.dart';
 import '../ui/verification_overlay.dart';
@@ -39,7 +41,7 @@ class _TvWatchPartyPageState extends State<TvWatchPartyPage> {
       WatchParty(widget.room.id, _engine, room: widget.room, api: widget.api);
   final _root = FocusNode(debugLabel: 'party', skipTraversal: true);
   final _first = FocusNode(debugLabel: 'party first');
-  bool _shown = false;
+  bool _shown = false, _chatting = true;
   Timer? _hide;
 
   static const _hideAfter = Duration(seconds: 6);
@@ -165,6 +167,7 @@ class _TvWatchPartyPageState extends State<TvWatchPartyPage> {
           aspectRatio: _engine.videoAspect, child: VideoPlayer(_engine.controller!))),
       PlayerSubtitles(_engine),
       if (_engine.isBuffering) const Spinner(),
+      if (_chatting) _TvPartyChat(_party.talk, room, showAll: _shown),
       if (notice != null)
         Center(
           child: Container(
@@ -197,27 +200,32 @@ class _TvWatchPartyPageState extends State<TvWatchPartyPage> {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             Text([
               _party.canControl ? s.youHost : s.hostedBy(room.host),
-              s.watchingOf(room.people, room.capacity),
+              s.watchingOf(_party.talk.count, room.capacity),
               if (!room.hostPresent) s.hostAway,
             ].join(' • '), style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
             const SizedBox(height: 6),
-            Row(spacing: 12, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               if (_party.canControl) ...[
                 TvButton(
-                  label: _engine.isPlaying ? s.pauseLabel : s.play,
+                  compact: true, label: _engine.isPlaying ? s.pauseLabel : s.play,
                   icon: _engine.isPlaying ? Icons.pause : Icons.play_arrow,
                   focusNode: _first, style: TvButtonStyle.primary,
                   onPressed: _engine.togglePlay),
                 TvButton(
-                  label: '-10s', icon: Icons.replay_10, onPressed: () => _engine.seekBy(-10000)),
+                  compact: true, label: '-10s', icon: Icons.replay_10, onPressed: () => _engine.seekBy(-10000)),
                 TvButton(
-                  label: '+10s', icon: Icons.forward_10, onPressed: () => _engine.seekBy(10000)),
+                  compact: true, label: '+10s', icon: Icons.forward_10, onPressed: () => _engine.seekBy(10000)),
               ],
               TvButton(
-                label: s.subtitlesOnOff(subtitled), icon: Icons.subtitles, selected: subtitled,
+                compact: true, label: s.subtitlesOnOff(subtitled), icon: Icons.subtitles, selected: subtitled,
                 focusNode: _party.canControl ? null : _first,
                 onPressed: _session.toggleSubtitle),
-              TvButton(label: s.leaveRoom, icon: Icons.logout, onPressed: _leave),
+              TvButton(
+                compact: true, label: s.chatOnOff(_chatting), icon: Icons.chat_bubble_outline,
+                selected: _chatting,
+                onPressed: () => setState(() => _chatting = !_chatting)),
+              TvButton(
+                compact: true, label: s.leaveRoom, icon: Icons.logout, onPressed: _leave),
             ]),
           ])));
   }
@@ -235,4 +243,68 @@ class _TvWatchPartyPageState extends State<TvWatchPartyPage> {
           onPressed: () => Navigator.of(context).removeRoute(ModalRoute.of(context)!)),
       ]),
     ]));
+}
+
+/// What others write: new messages for a moment, the last ones on demand.
+class _TvPartyChat extends StatefulWidget {
+  const _TvPartyChat(this.talk, this.room, {required this.showAll});
+  final PartyTalk talk;
+  final PartyRoom room;
+  final bool showAll;
+
+  @override
+  State<_TvPartyChat> createState() => _TvPartyChatState();
+}
+
+class _TvPartyChatState extends State<_TvPartyChat> {
+  static const _stays = Duration(seconds: 8), _atOnce = 4;
+  final _seen = <String>{};
+  final _fresh = <String, Timer>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _seen.addAll(widget.talk.messages.map((m) => m.key));
+    widget.talk.addListener(_onTalk);
+  }
+
+  @override
+  void dispose() {
+    widget.talk.removeListener(_onTalk);
+    for (final timer in _fresh.values) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
+
+  void _onTalk() {
+    setState(() {
+      for (final m in widget.talk.messages) {
+        if (!_seen.add(m.key)) continue;
+        _fresh[m.key] = Timer(_stays, () => setState(() => _fresh.remove(m.key)));
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final messages = [
+      for (final m in widget.talk.messages)
+        if (widget.showAll || _fresh.containsKey(m.key)) m,
+    ];
+    if (messages.isEmpty) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.topRight,
+      child: Container(
+        width: 300,
+        margin: const EdgeInsets.all(28),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final m in messages.skip(messages.length - _atOnce < 0 ? 0 : messages.length - _atOnce))
+            PartyMessageView(m,
+              byHost: m.author.id.isNotEmpty && m.author.id == widget.room.hostId, lines: 3),
+        ])));
+  }
 }

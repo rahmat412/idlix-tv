@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idlix/core/hls/hls_proxy.dart';
+import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/models/playback.dart';
 import 'package:idlix/core/models/watch_party.dart';
 import 'package:idlix/core/repository/watch_parties.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/util/json.dart';
 import 'package:idlix/playback/playback_session.dart';
@@ -46,6 +48,7 @@ void main() {
   });
 
   tearDown(() {
+    AuthSessionStore.instance.setGuest();
     party.dispose();
     engine.dispose();
     session.dispose();
@@ -249,6 +252,57 @@ void main() {
     expect(await heard.future, '{"v":1,"type":"join","roomId":"r"}');
     await line.close();
   });
+
+  Json message(String key, String text) => {
+    'id': 'id-$key', 'clientMessageId': key, 'content': text,
+    'author': {'id': 'e', 'displayName': 'Eve'},
+  };
+  List<(String, PartyMessageState)> talk() =>
+      [for (final m in party.talk.messages) (m.text, m.state)];
+
+  test('a message is shown once, however often it comes back', () async {
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u', username: 'ann'));
+    final line = await join(at: playback(10));
+    party.talk
+      ..say('   ')
+      ..say(' hi ');
+    expect(talk(), [('hi', PartyMessageState.sending)]);
+    expect(party.talk.messages.single.author.name, 'ann');
+    final key = '${line.told('chat.send').single['clientMessageId']}';
+    line
+      ..say('chat.ack', {'clientMessageId': key})
+      ..say('chat.message', message(key, 'hi'))
+      ..say('chat.message', message('other', 'hello'));
+    await settle();
+    expect(talk(), [('hi', PartyMessageState.sent), ('hello', PartyMessageState.sent)]);
+  });
+
+  test('what was not answered before the line dropped can be sent again', () async {
+    AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u', username: 'ann'));
+    final line = await join(at: playback(10));
+    party.talk
+      ..say('arrived')
+      ..say('lost');
+    final [arrived, lost] = line.told('chat.send');
+    line.drop();
+    await settle();
+    expect(talk().map((m) => m.$2).toSet(), {PartyMessageState.failed});
+    await settle(1200);
+    final again = api.lines.last;
+    expect(again, isNot(line));
+    again.say('snapshot', {
+      'room': partyJson(), 'playback': playback(11), 'serverTime': serverNow(),
+      'messages': [message('old', 'before'), message('${arrived['clientMessageId']}', 'arrived')],
+    });
+    await settle();
+    expect(talk(), [
+      ('before', PartyMessageState.sent), ('arrived', PartyMessageState.sent),
+      ('lost', PartyMessageState.failed),
+    ]);
+    party.talk.sayAgain(party.talk.messages.last);
+    expect(again.told('chat.send').single, lost);
+  });
 }
 
-class _Real extends HttpOverrides {}
+class _Real extends HttpOverrides {
+}

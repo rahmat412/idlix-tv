@@ -115,6 +115,19 @@ class S {
   String get othersFollow => _t(
       'Everyone follows when you play, pause or skip.',
       'Semua ikut saat Anda memutar, menjeda, atau melompat.');
+  String get chat => _t('Chat', 'Obrolan');
+  String get hideChat => _t('Hide chat', 'Sembunyikan obrolan');
+  String get showChat => _t('Show chat', 'Tampilkan obrolan');
+  String peopleIn(int count) => _t('People ($count)', 'Orang ($count)');
+  String morePeople(int count) => _t('and $count more', 'dan $count lainnya');
+  String get chatHint => _t('Message the room', 'Tulis pesan ke ruang');
+  String get noMessages => _t('No messages yet', 'Belum ada pesan');
+  String get send => _t('Send', 'Kirim');
+  String get messageNotSent =>
+      _t('Not sent. Tap to try again.', 'Tidak terkirim. Ketuk untuk mencoba lagi.');
+  String get hostLabel => _t('Host', 'Tuan rumah');
+  String chatOnOff(bool on) =>
+      _t('Chat: ${on ? 'on' : 'off'}', 'Obrolan: ${on ? 'aktif' : 'mati'}');
   String get roomEnded => _t('This watch party is over', 'Nonton bareng sudah berakhir');
   String get inviteOthers => _t('Invite', 'Undang');
   String get linkCopied => _t('Link copied', 'Tautan disalin');

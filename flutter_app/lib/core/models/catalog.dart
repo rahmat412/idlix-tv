@@ -1,8 +1,14 @@
+import '../config.dart';
 import '../../l10n/strings.dart';
 import '../util/json.dart';
 import '../util/text.dart';
 
 const _tmdb = 'https://image.tmdb.org/t/p/';
+
+String? avatarUrlOf(Object? path) => switch (asStringOrNull(path).orNull) {
+  null => null,
+  final path => AppConfig.backendUri.resolve(path).toString(),
+};
 
 /// Resolves a TMDB path. Absolute and `file://` URLs (offline posters) pass
 /// through, except full-size TMDB images, which are far too large.

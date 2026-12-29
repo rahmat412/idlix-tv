@@ -57,6 +57,8 @@ class MobilePlayerView extends StatefulWidget {
     this.logoUrl = '',
     this.subtitle,
     this.onPrevious,
+    this.chatShown = false,
+    this.onToggleChat,
   });
 
   final PlayerEngine engine;
@@ -68,6 +70,10 @@ class MobilePlayerView extends StatefulWidget {
   final String? previewImage, subtitle;
   final String title, logoUrl;
   final VoidCallback? onPrevious;
+
+  /// The chat of a room beside the video, when it can be hidden.
+  final bool chatShown;
+  final VoidCallback? onToggleChat;
 
   @override
   State<MobilePlayerView> createState() => MobilePlayerViewState();
@@ -643,6 +649,9 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
               context, _engine, title: _session.target?.title ?? widget.title))
           : null, size: size),
     if (!widget.fillsWindow && !usesMouse) _button(_subtitles, size: size),
+    if (widget.onToggleChat case final toggle?)
+      _icon(widget.chatShown ? Icons.chat_bubble : Icons.chat_bubble_outline,
+        widget.chatShown ? S.current.hideChat : S.current.showChat, toggle, size: size),
     _icon(Icons.tune, S.current.playerOptions,
       () => _open(() => showPlayerOptions(context, _engine,
         aspect: _aspect, onAspect: (m) => setState(() => _aspect = m))), size: size),

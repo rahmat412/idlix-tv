@@ -15,6 +15,7 @@ import '../ui/net_image.dart';
 import '../ui/party_card.dart';
 import 'card_row.dart';
 import 'media_widgets.dart';
+import 'party_panel.dart';
 import 'player_sheets.dart';
 import 'player_view.dart';
 import 'position_editor_layer.dart';
@@ -48,7 +49,8 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
   late final _party = WatchParty(widget.roomId, _engine,
     room: widget.room, seat: widget.seat, api: widget.api);
   final _playerKey = GlobalKey<MobilePlayerViewState>();
-  bool _fullscreen = false, _editingPosition = false;
+  final _draft = TextEditingController();
+  bool _fullscreen = false, _editingPosition = false, _chatShown = true;
 
   @override
   void initState() {
@@ -62,6 +64,7 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
     _party.dispose();
     _engine.dispose();
     _session.dispose();
+    _draft.dispose();
     super.dispose();
   }
 
@@ -71,6 +74,10 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
     _engine.setFullscreen(v);
     setState(() => _fullscreen = v);
   }
+
+  /// Below the video it takes no space from it.
+  bool get _canHideChat => !_fullscreen && isWide(context);
+  void _toggleChat() => setState(() => _chatShown = !_chatShown);
 
   bool get _isOpen =>
       _party.state == PartyState.live || _party.state == PartyState.reconnecting;
@@ -132,14 +139,17 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    final typing = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<EditableText>() != null;
     final player = _playerKey.currentState;
-    if (player == null || _session.isIdle || _editingPosition) return KeyEventResult.ignored;
+    if (typing || player == null || _session.isIdle || _editingPosition) return KeyEventResult.ignored;
     final keys = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.space): player.togglePlay,
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () => player.seek(-10),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () => player.seek(10),
       const SingleActivator(LogicalKeyboardKey.keyM): player.toggleMute,
       const SingleActivator(LogicalKeyboardKey.keyF): () => _setFullscreen(!_fullscreen),
+      if (_canHideChat) const SingleActivator(LogicalKeyboardKey.keyC): _toggleChat,
       if (_fullscreen)
         const SingleActivator(LogicalKeyboardKey.escape): () => _setFullscreen(false),
     };
@@ -174,7 +184,8 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
     if (isWide(context)) {
       return Row(children: [
         Expanded(child: video),
-        SizedBox(width: 320, child: SafeArea(left: false, child: _panel())),
+        if (_chatShown || !_isOpen)
+          SizedBox(width: 320, child: SafeArea(left: false, child: _panel())),
       ]);
     }
     final window = MediaQuery.sizeOf(context);
@@ -203,6 +214,8 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
         onToggleFullscreen: () => _setFullscreen(!_fullscreen),
         onBack: _back,
         onPlayIdle: () {},
+        chatShown: _chatShown,
+        onToggleChat: _canHideChat ? _toggleChat : null,
         onEditPosition: () {
           _setFullscreen(true);
           setState(() => _editingPosition = true);
@@ -255,36 +268,41 @@ class _WatchPartyPageState extends State<WatchPartyPage> {
       case PartyState.joining || PartyState.live || PartyState.reconnecting:
     }
     const muted = TextStyle(fontSize: 13, color: AppColors.textMuted);
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(room == null ? s.joiningRoom : partyTitle(room),
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      if (room != null) ...[
-        const SizedBox(height: 6),
-        Text(room.isHost ? s.youHost : s.hostedBy(room.host), style: muted),
-        const SizedBox(height: 4),
-        Row(spacing: 6, children: [
-          const Icon(Icons.group, size: 16, color: AppColors.textMuted),
-          Flexible(child: Text(s.watchingOf(room.people, room.capacity), style: muted)),
-          const SizedBox(width: 6),
-          Icon(room.isPrivate ? Icons.lock_outline : Icons.public,
-            size: 16, color: AppColors.textMuted),
-          Text(room.isPrivate ? s.privateRoom : s.publicRoom, style: muted),
-        ]),
-        const SizedBox(height: 16),
-        Wrap(spacing: 10, runSpacing: 8, children: [
-          FilledButton.icon(
-            onPressed: () => _invite(room),
-            icon: const Icon(Icons.person_add_alt), label: Text(s.inviteOthers)),
-          OutlinedButton.icon(
-            onPressed: _back, icon: const Icon(Icons.logout), label: Text(s.leaveRoom)),
-        ]),
-        const SizedBox(height: 16),
-        Text(
-          _party.canControl
+    // The keyboard leaves room for little more than the chat.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Column(children: [
+      if (!typing)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 4, 4),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(room == null ? s.joiningRoom : partyTitle(room),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  if (room != null)
+                    Text([
+                      room.isHost ? s.youHost : s.hostedBy(room.host),
+                      room.isPrivate ? s.privateRoom : s.publicRoom,
+                    ].join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                ])),
+            if (room != null)
+              IconButton(
+                tooltip: s.inviteOthers, onPressed: () => _invite(room),
+                icon: const Icon(Icons.person_add_alt)),
+            IconButton(
+              tooltip: s.leaveRoom, onPressed: _back, icon: const Icon(Icons.logout)),
+          ])),
+      Expanded(
+        key: const ValueKey('talk'),
+        child: PartyPanel(_party.talk,
+          room: room, draft: _draft, showTabs: !typing,
+          note: _party.canControl
               ? s.othersFollow
-              : room.hostPresent ? s.hostControls : s.hostAway,
-          style: muted),
-      ],
+              : room?.hostPresent ?? true ? s.hostControls : s.hostAway)),
     ]);
   }
 }

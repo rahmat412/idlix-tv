@@ -1,6 +1,6 @@
-import '../config.dart';
 import '../util/json.dart';
 import '../util/text.dart';
+import 'catalog.dart';
 
 class Comment {
   const Comment({
@@ -12,10 +12,7 @@ class Comment {
     id: asString(j['id']),
     text: asString(j['content']).trim(),
     author: asStringOrNull(j['displayName']).orNull ?? asString(j['username']),
-    avatarUrl: switch (asStringOrNull(j['avatar']).orNull) {
-      null => null,
-      final path => AppConfig.backendUri.resolve(path).toString(),
-    },
+    avatarUrl: avatarUrlOf(j['avatar']),
     role: asStringOrNull(j['role']),
     createdAt: DateTime.tryParse(asString(j['createdAt'])),
     rating: asIntOrNull(j['rating']),
