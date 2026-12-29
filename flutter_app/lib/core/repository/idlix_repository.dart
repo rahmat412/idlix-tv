@@ -321,7 +321,7 @@ class IdlixRepository {
     final checked = check == null || check.siteKey.isBlank
         ? Future<String?>.value()
         : verify(check.siteKey, check.action);
-    await Future.wait([_countdown(gate, onCountdown, cancel), checked], eagerError: true);
+    await Future.wait([gate.countDown(onCountdown, cancel.delay), checked], eagerError: true);
     final verification = await checked;
 
     if (onCountdown != null) _gates.remove(_key(type, id)); // Starts one video only.
@@ -350,18 +350,6 @@ class IdlixRepository {
       progressToken: claim.progressToken,
       playbackSessionId: claim.playbackSessionId,
     );
-  }
-
-  /// Waits until the server-side gate unlocks.
-  Future<void> _countdown(
-    PlaybackGate gate, void Function(int)? tick, CancelToken cancel) async {
-    for (var left = gate.left; left > Duration.zero; left = gate.left) {
-      final seconds = (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
-      tick?.call(seconds);
-      // Up to the next whole second.
-      await cancel.delay(left - Duration(seconds: seconds - 1));
-    }
-    tick?.call(0);
   }
 
   Future<ClaimResponse> _claim(

@@ -148,6 +148,20 @@ void main() {
     expect((gate.left, gate.isUsable), (const Duration(seconds: 15), false));
   });
 
+  test('a timer that ends early does not repeat a second or wait longer', () async {
+    final start = DateTime(2026);
+    var now = start;
+    final gate = PlaybackGate(
+      const PlayInfo(gateToken: 'g', serverNow: 1000, unlockAt: 4000), '', now: () => now);
+    final seconds = <int>[];
+    await gate.countDown(seconds.add, (d) async {
+      const early = Duration(microseconds: 300);
+      now = now.add(d > early ? d - early : d);
+    });
+    expect(seconds, [3, 2, 1, 0]);
+    expect(now.difference(start), const Duration(seconds: 3));
+  });
+
   test('a Play button on Home asks for what it would play', () async {
     await HeadStart.title(const MediaItem(id: 'm', title: 'Film', slug: 'film'));
     watch(1, 2, 50);

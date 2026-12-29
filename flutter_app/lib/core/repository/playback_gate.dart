@@ -32,4 +32,16 @@ class PlaybackGate {
     final left = _wait - _age;
     return left.isNegative ? Duration.zero : left > _wait ? _wait : left;
   }
+
+  /// Waits until it opens and tells every second that is left, 0 at the end.
+  Future<void> countDown(void Function(int)? tick, Future<void> Function(Duration) delay) async {
+    int? told;
+    for (var left = this.left; left > Duration.zero; left = this.left) {
+      final seconds = (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+      // A timer can end a moment early, still in the same second.
+      if (seconds != told) tick?.call(told = seconds);
+      await delay(left - Duration(seconds: seconds - 1));
+    }
+    tick?.call(0);
+  }
 }
