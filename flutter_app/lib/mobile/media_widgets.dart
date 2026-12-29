@@ -12,8 +12,10 @@ import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
 import '../ui/tile_art.dart';
+import 'card_row.dart';
 import 'detail_controller.dart';
 import 'detail_page.dart';
+import 'hover_preview.dart';
 import 'listing_page.dart';
 
 void openDetail(BuildContext context, DetailArgs args) =>
@@ -35,14 +37,19 @@ class PosterCard extends StatelessWidget {
   final double? width;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) {
+    void open(DetailArgs args) {
+      onLeave?.call();
+      openDetail(context, args);
+    }
+    return HoverPreview(item, onOpen: open, child: _card(() => open(DetailArgs.media(item))));
+  }
+
+  Widget _card(VoidCallback onTap) => SizedBox(
     width: width,
     child: InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () {
-        onLeave?.call();
-        openDetail(context, DetailArgs.media(item));
-      },
+      onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
         AspectRatio(
           aspectRatio: 2 / 3,
@@ -120,15 +127,16 @@ class PosterGrid extends StatelessWidget {
 }
 
 class RowTitle extends StatelessWidget {
-  const RowTitle(this.text, {super.key, this.more});
+  const RowTitle(this.text, {super.key, this.more, this.margin = 16});
   final String text;
+  final double margin;
   final Listing? more;
 
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: more == null ? null : () => openListing(context, more!),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+      padding: EdgeInsets.fromLTRB(margin, 20, margin, 10),
       child: Row(children: [
         Expanded(
           child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
@@ -142,40 +150,40 @@ class RowTitle extends StatelessWidget {
 }
 
 class TileRow extends StatelessWidget {
-  const TileRow(this.title, this.tiles, {super.key});
+  const TileRow(this.title, this.tiles, {super.key, this.margin = 16});
   final String title;
+  final double margin;
   final List<HomeTile> tiles;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      RowTitle(title),
-      SizedBox(
-        height: 90,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: tiles.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) => SizedBox(
-            width: 160,
-            child: Material(
-              clipBehavior: Clip.antiAlias,
-              borderRadius: BorderRadius.circular(8),
-              child: Stack(fit: StackFit.expand, children: [
-                TileArt(tiles[i]),
-                Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(onTap: () => openListing(context, tiles[i].listing))),
-              ]))))),
+      RowTitle(title, margin: margin),
+      CardRow(
+        count: tiles.length, width: 160, wideWidth: 230, margin: margin,
+        height: (width) => width * 9 / 16,
+        builder: (i, width) => SizedBox(
+          width: width,
+          child: Material(
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(fit: StackFit.expand, children: [
+              TileArt(tiles[i]),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: () => openListing(context, tiles[i].listing))),
+            ])))),
     ]);
 }
 
 class PosterRow extends StatelessWidget {
   const PosterRow(
-    this.title, this.items, {super.key, this.ranked = false, this.more, this.onLeave});
+    this.title, this.items, {
+    super.key, this.ranked = false, this.more, this.onLeave, this.margin = 16,
+  });
   final String title;
+  final double margin;
   final Listing? more;
 
   /// Null while loading.
@@ -187,29 +195,24 @@ class PosterRow extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      RowTitle(title, more: more),
-      SizedBox(
-        height: 188 + MediaQuery.textScalerOf(context).scale(12) * 1.5,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: items?.length ?? 10,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) {
-            final card = items == null
-                ? _placeholder
-                : PosterCard(items![i], width: 120, onLeave: onLeave);
-            return ranked ? Ranked(i + 1, posterHeight: 180, child: card) : card;
-          }),
-      ),
+      RowTitle(title, more: more, margin: margin),
+      CardRow(
+        count: items?.length ?? 10, width: 120, wideWidth: 170, margin: margin,
+        height: (width) => width * 1.5 + 8 + MediaQuery.textScalerOf(context).scale(12) * 1.5,
+        builder: (i, width) {
+          final card = items == null
+              ? _placeholder(width)
+              : PosterCard(items![i], width: width, onLeave: onLeave);
+          return ranked ? Ranked(i + 1, posterHeight: width * 1.5, child: card) : card;
+        }),
     ],
   );
 }
 
-const _placeholder = Pulse(
+Widget _placeholder(double width) => Pulse(
   child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: [
-    Bone(width: 120, height: 180),
-    Bone(width: 80, height: 10, radius: 4),
+    Bone(width: width, height: width * 1.5),
+    Bone(width: width * 2 / 3, height: 10, radius: 4),
   ]));
 
 /// Second line of a history card: episode name, else the time left.

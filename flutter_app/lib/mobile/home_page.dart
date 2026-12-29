@@ -9,6 +9,7 @@ import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import 'account_page.dart';
+import 'card_row.dart';
 import 'hero_pager.dart';
 import 'media_widgets.dart';
 import 'settings_page.dart';
@@ -57,6 +58,10 @@ class _HomePageState extends State<HomePage> {
       final nothingSaved = history.isEmpty && myList.isEmpty;
       final waiting = _feed.isEmpty && _feed.loading;
       final banner = _feed.banner;
+      final margin = homeMargin(context);
+      // The side menu holds what is in the header.
+      final header = SafeArea(
+        bottom: false, child: isWide(context) ? const SizedBox.shrink() : const HomeHeader());
       return RefreshIndicator(
         color: AppColors.red,
         onRefresh: () => Future.wait([
@@ -66,33 +71,29 @@ class _HomePageState extends State<HomePage> {
         ]),
         child: _feed.isEmpty && !_feed.loading && nothingSaved
             ? Column(children: [
-                const SafeArea(bottom: false, child: HomeHeader()),
+                header,
                 Expanded(
                   child: MessageView(
                     title: s.unableToConnect, detail: _feed.error, actions: _errorActions)),
               ])
             : ListView(padding: EdgeInsets.zero, children: [
-                const SafeArea(bottom: false, child: HomeHeader()),
+                header,
                 if (banner.isNotEmpty)
                   HeroPager(banner)
                 else if (waiting)
                   const HeroPlaceholder(),
                 if (history.isNotEmpty) ...[
-                  RowTitle(s.continueWatching),
-                  SizedBox(
-                    height: 92 + MediaQuery.textScalerOf(context).scale(38),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: history.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (_, i) => HistoryCard(history[i], width: 160)),
-                  ),
+                  RowTitle(s.continueWatching, margin: margin),
+                  CardRow(
+                    count: history.length, width: 160, wideWidth: 230, margin: margin,
+                    height: (width) =>
+                        width * 9 / 16 + 2 + MediaQuery.textScalerOf(context).scale(38),
+                    builder: (i, width) => HistoryCard(history[i], width: width)),
                 ],
-                if (myList.isNotEmpty) PosterRow(s.myList, myList),
+                if (myList.isNotEmpty) PosterRow(s.myList, myList, margin: margin),
                 if (waiting)
                   for (final row in _feed.expected)
-                    PosterRow(row.title, null, ranked: row.ranked)
+                    PosterRow(row.title, null, ranked: row.ranked, margin: margin)
                 else if (_feed.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(16),
@@ -102,9 +103,10 @@ class _HomePageState extends State<HomePage> {
                         actions: _errorActions))),
                 for (final row in _feed.content)
                   if (row.tiles.isNotEmpty)
-                    TileRow(row.title, row.tiles)
+                    TileRow(row.title, row.tiles, margin: margin)
                   else
-                    PosterRow(row.title, row.items, ranked: row.ranked, more: row.more),
+                    PosterRow(row.title, row.items,
+                      ranked: row.ranked, more: row.more, margin: margin),
                 const SizedBox(height: 24),
               ]),
       );

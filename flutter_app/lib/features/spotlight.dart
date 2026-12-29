@@ -78,10 +78,11 @@ class Spotlight {
 /// Follows the viewer from title to title. Most lists leave out the description,
 /// so it is looked up, but only for a title that the viewer rests on.
 class SpotlightFeed extends ValueNotifier<Spotlight?> {
-  SpotlightFeed({IdlixRepository? repository})
+  SpotlightFeed({IdlixRepository? repository, this._rest = rest})
     : _repo = repository ?? IdlixRepository.instance, super(null);
 
   final IdlixRepository _repo;
+  final Duration _rest;
   static const rest = Duration(milliseconds: 300);
   static const _patience = Duration(milliseconds: 700);
 
@@ -92,7 +93,7 @@ class SpotlightFeed extends ValueNotifier<Spotlight?> {
   void show(Spotlight next) {
     _timer?.cancel();
     final generation = ++_generation;
-    _timer = Timer(rest, () => _reveal(next, generation));
+    _timer = Timer(_rest, () => _reveal(next, generation));
   }
 
   void clear() {
