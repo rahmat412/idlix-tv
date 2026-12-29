@@ -91,7 +91,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
             TvReveal(child: _header(s)),
             if (_c.isSeries) ..._episodes(s),
             if (cast.isNotEmpty)
-              TvRow(title: s.cast, height: 168, children: [
+              TvRow(title: s.cast, height: 172, children: [
                 for (final p in cast.take(12)) _castCard(p),
               ]),
             if (_c.related.isNotEmpty)
@@ -178,11 +178,11 @@ class _TvDetailPageState extends State<TvDetailPage> {
     }
     if (feed.comments.isEmpty) return const [];
     return [
-      TvRow(title: commentsTitle(feed), height: 148, children: [
+      TvRow(title: commentsTitle(feed), height: 150, children: [
         for (final c in feed.comments.take(8))
           TvCard(
             key: ValueKey(c.id),
-            width: 300, height: 140,
+            width: 300, height: 140, grows: true,
             onPressed: () => _openComments(c.id),
             child: Padding(
               padding: const EdgeInsets.all(12), child: CommentView(c, lines: 3))),
@@ -212,7 +212,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
     ]),
     const SizedBox(height: 10),
     SizedBox(
-      height: 176,
+      height: 188,
       child: _c.loadingEpisodes
           ? const Spinner()
           : FocusTraversalGroup(
@@ -221,11 +221,11 @@ class _TvDetailPageState extends State<TvDetailPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 itemCount: _c.listedEpisodes.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i])))),
+                itemBuilder: (_, i) => Center(child: _episodeCard(_c.listedEpisodes[i]))))),
   ];
 
   Widget _episodeCard(Episode e) => TvCard(
-    width: 200, height: 176,
+    width: 200, height: 176, grows: true,
     onPressed: () => _play(e),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
@@ -268,7 +268,7 @@ class _TvDetailPageState extends State<TvDetailPage> {
       null => null,
       final listing => () => openTvListing(context, listing),
     },
-    builder: (_, focused) => Container(
+    builder: (_, focused) => TvGrow(focused, child: Container(
       width: 100, height: 160,
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
@@ -282,5 +282,5 @@ class _TvDetailPageState extends State<TvDetailPage> {
         if (p.character.isNotBlank)
           Text(p.character!, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 9, color: AppColors.textMuted)),
-      ])));
+      ]))));
 }

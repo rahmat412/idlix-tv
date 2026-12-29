@@ -13,6 +13,7 @@ import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
 import 'package:idlix/features/search_start.dart';
 import 'package:idlix/features/site_home.dart';
+import 'package:idlix/features/spotlight.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/detail_controller.dart';
 import 'package:idlix/tv/tv_appearance.dart';
@@ -23,6 +24,7 @@ import 'package:idlix/tv/tv_media.dart';
 import 'package:idlix/tv/tv_search_page.dart';
 import 'package:idlix/tv/tv_settings_page.dart';
 import 'package:idlix/tv/tv_shell.dart';
+import 'package:idlix/tv/tv_spotlight.dart';
 import 'package:idlix/tv/tv_widgets.dart';
 import 'package:idlix/ui/app_colors.dart';
 import 'package:idlix/ui/comment_view.dart';
@@ -70,13 +72,14 @@ void main() {
     await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
         ? TvFeedPage(const [], feed: _feed())
         : Center(child: Text('page ${tab.name}'))));
-    expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'hero play is focused first');
-    expect(t.getRect(find.byType(TvHero)), const Rect.fromLTWH(64, 0, 896, 360));
-
+    expect(_focused<TvButton>()?.icon, Icons.play_arrow, reason: 'the banner is focused first');
     await t.pumpAndSettle();
-    expect(t.getRect(find.byType(TvHero)).top, 0);
+    double rowsTop() => t.getRect(find.byType(TvRow).first).top;
+    expect(rowsTop(), TvSpotlight.tall);
     await _press(t, _down);
     expect(_focused<TvPosterCard>()?.item.id, startsWith('m'));
+    await t.pumpAndSettle();
+    expect(rowsTop(), TvSpotlight.low, reason: 'the rows get more room');
     await _press(t, _right, 8);
     await t.pumpAndSettle();
     final far = _focused<TvPosterCard>()!.item.id;
@@ -86,7 +89,9 @@ void main() {
     await _press(t, _down);
     expect(_focused<TvPosterCard>()?.item.id, startsWith('action'));
     await _press(t, _up, 2);
-    expect(_focused<TvButton>(), isNotNull, reason: 'back on the hero');
+    expect(_focused<TvButton>(), isNotNull, reason: 'back on the banner');
+    await t.pumpAndSettle();
+    expect(rowsTop(), TvSpotlight.tall);
 
     await _press(t, _left, 3);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'nav home');
@@ -98,6 +103,73 @@ void main() {
     await _press(t, _down, 6);
     expect(_focused<TvPosterCard>()?.item.id, startsWith('action'), reason: 'stops at the end');
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('home: the top follows the focused title and returns to the banner', (t) async {
+    final site = StoryRepository();
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], feed: _feed(), spotlight: SpotlightFeed(repository: site))
+        : const SizedBox()));
+    await t.pumpAndSettle();
+    Finder above(String text) =>
+        find.descendant(of: find.byType(AnimatedSwitcher), matching: find.text(text));
+    expect(above('m 1'), findsOneWidget);
+    await _press(t, _down);
+    for (var i = 0; i < 4; i++) {
+      await t.sendKeyEvent(_right);
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(site.asked, isEmpty, reason: 'nothing is loaded while passing by');
+    await t.pumpAndSettle(SpotlightFeed.rest);
+    final reached = _focused<TvPosterCard>()!.item;
+    expect(above(reached.title), findsOneWidget);
+    expect(above('Story of ${reached.slug}'), findsOneWidget);
+    expect(above('m 1'), findsNothing);
+    expect(site.asked, [reached.slug]);
+    await _press(t, _up);
+    await t.pumpAndSettle();
+    expect(above('m 1'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final speed in [16, 80, 200]) {
+    testWidgets('home: no row is skipped at $speed ms per press', (t) async {
+      await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+          ? TvFeedPage(const [], feed: _feed(),
+              spotlight: SpotlightFeed(repository: StoryRepository()))
+          : const SizedBox()));
+      await t.pumpAndSettle();
+      final path = <String>[];
+      for (final key in [_down, _down, _up, _up, _down, _up, _down, _down]) {
+        await t.sendKeyEvent(key);
+        for (var ms = 0; ms < speed; ms += 16) {
+          await t.pump(const Duration(milliseconds: 16));
+        }
+        path.add(_focused<TvPosterCard>()?.item.id ?? (_focused<TvButton>() == null ? '?' : 'banner'));
+      }
+      expect(path, ['m1', 'action1', 'm1', 'banner', 'm1', 'banner', 'm1', 'action1']);
+      await t.pumpAndSettle(SpotlightFeed.rest);
+    });
+  }
+
+  testWidgets('home: the focused card grows within its row', (t) async {
+    await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
+        ? TvFeedPage(const [], feed: _feed(),
+            spotlight: SpotlightFeed(repository: StoryRepository()))
+        : const SizedBox()));
+    await t.pumpAndSettle();
+    await _press(t, _down);
+    await t.pumpAndSettle(SpotlightFeed.rest);
+    Rect painted(Finder card) =>
+        t.getRect(find.descendant(of: card, matching: find.byType(RepaintBoundary)).first);
+    final card = find.byWidget(_focused<TvPosterCard>()!);
+    expect(painted(card).width, closeTo(135 * TvGrow.scale, 0.01));
+    final row = t.getRect(find.ancestor(of: card, matching: find.byType(ListView)).first);
+    expect(painted(card).top, greaterThanOrEqualTo(row.top));
+    expect(painted(card).bottom, lessThanOrEqualTo(row.bottom));
+    await _press(t, _right);
+    await t.pumpAndSettle(SpotlightFeed.rest);
+    expect(painted(card).width, 135);
   });
 
   testWidgets('home: banner saves to My List, top 10 cards take the focus', (t) async {

@@ -46,7 +46,7 @@ class _TvListingPageState extends State<TvListingPage> {
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
         Expanded(
           child: TvEndlessPosters(_feed,
-            autofocus: true, padding: const EdgeInsets.fromLTRB(28, 4, 28, 28))),
+            autofocus: true, padding: const EdgeInsets.fromLTRB(28, 8, 28, 28))),
       ])));
 }
 

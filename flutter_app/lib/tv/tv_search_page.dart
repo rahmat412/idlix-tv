@@ -22,6 +22,7 @@ class TvSearchPage extends StatefulWidget {
 class _TvSearchPageState extends State<TvSearchPage> {
   late final _feed = widget.feed ?? SearchFeed();
   late final _start = widget.start ?? SearchStart();
+  static const _around = EdgeInsets.fromLTRB(28, 8, 28, 28);
   final _recent = RecentSearches.instance;
   final _text = TextEditingController();
   final _firstFilter = FocusNode(debugLabel: 'first filter');
@@ -64,10 +65,10 @@ class _TvSearchPageState extends State<TvSearchPage> {
     listenable: Listenable.merge([_feed, _start, _recent]),
     builder: (context, _) {
       final s = S.current;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: [
-          Row(spacing: 12, children: [
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
+          child: Row(spacing: 12, children: [
             Expanded(
               child: TvTextField(
                 controller: _text, hint: s.searchPlaceholderTv, icon: Icons.search,
@@ -77,10 +78,14 @@ class _TvSearchPageState extends State<TvSearchPage> {
             if (_feed.query.isNotEmpty)
               TvButton(
                 label: s.clearAll, icon: Icons.close, iconOnly: true, onPressed: _clear),
-          ]),
-          if (_feed.idle) TvFilters(_start, first: _firstFilter),
-          Expanded(child: _body(s)),
-        ]));
+          ])),
+        if (_feed.idle)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
+            child: TvFilters(_start, first: _firstFilter)),
+        const SizedBox(height: 8),
+        Expanded(child: _body(s)),
+      ]);
     });
 
   Widget _body(S s) {
@@ -89,12 +94,11 @@ class _TvSearchPageState extends State<TvSearchPage> {
     if (_feed.idle) {
       return _start.chosen.isEmpty
           ? _suggestions(s)
-          : TvEndlessPosters(_start.titles,
-              padding: const EdgeInsets.only(bottom: 28), whenEmpty: s.noTitlesMatch);
+          : TvEndlessPosters(_start.titles, padding: _around, whenEmpty: s.noTitlesMatch);
     }
     if (_feed.results.isEmpty) return Center(child: Text(s.noResultsFor(_feed.query)));
     return GridView.builder(
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: _around,
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       gridDelegate: tvPosterGrid,
       itemCount: _feed.results.length,
@@ -105,7 +109,7 @@ class _TvSearchPageState extends State<TvSearchPage> {
   }
 
   Widget _suggestions(S s) => SingleChildScrollView(
-    padding: const EdgeInsets.only(bottom: 28),
+    padding: _around,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 14, children: [
       if (_recent.value.isNotEmpty) ...[
         _title(s.recentSearches),
