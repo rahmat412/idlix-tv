@@ -356,7 +356,7 @@ class IdlixRepository {
   Future<void> _countdown(
     PlaybackGate gate, void Function(int)? tick, CancelToken cancel) async {
     for (var left = gate.left; left > Duration.zero; left = gate.left) {
-      final seconds = (left.inMilliseconds / 1000).ceil();
+      final seconds = (left.inMicroseconds / Duration.microsecondsPerSecond).ceil();
       tick?.call(seconds);
       // Up to the next whole second.
       await cancel.delay(left - Duration(seconds: seconds - 1));
