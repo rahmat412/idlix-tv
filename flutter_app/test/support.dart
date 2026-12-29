@@ -9,6 +9,7 @@ import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/store/prefs.dart';
 import 'package:idlix/core/store/recent_searches.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
+import 'package:idlix/playback/head_start.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +18,12 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'fake_my_list_api.dart';
 
+/// What the app asked for before the viewer pressed Play.
+final headStarts = <String>[];
+
 Future<void> resetStores() async {
+  headStarts.clear();
+  HeadStart.ask = (type, id) async => headStarts.add('$type $id');
   SharedPreferences.setMockInitialValues({});
   await Prefs.init();
   await Prefs.instance.clear();

@@ -12,7 +12,7 @@ import 'player_sheets.dart';
 Future<void> showSubtitleSheet(
   BuildContext context, PlaybackSession session, VoidCallback onEditPosition) {
   session.subdl.ensureSearched();
-  return showPlayerSheet(context, (_) => _SubtitleSheet(session, onEditPosition));
+  return showPlayerPanel(context, (_) => _SubtitleSheet(session, onEditPosition));
 }
 
 String subtitleLabel(SubtitleTrack t) => t.label.orNull ??

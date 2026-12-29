@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,11 +21,13 @@ import '../ui/title_logo.dart';
 import '../ui/title_standing.dart';
 import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
+import 'card_row.dart';
 import 'comments_section.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'listing_page.dart';
 import 'media_widgets.dart';
+import 'player_sheets.dart';
 import 'player_view.dart';
 import 'position_editor_layer.dart';
 
@@ -45,7 +48,7 @@ class DetailPage extends StatefulWidget {
 class _DetailPageState extends State<DetailPage> {
   late final _c = widget.controller ?? DetailController(widget.args);
   late final _engine = PlayerEngine(_c.session);
-  final _playerKey = GlobalKey();
+  final _playerKey = GlobalKey<MobilePlayerViewState>();
   bool _fullscreen = false;
   bool _editingPosition = false;
 
@@ -77,60 +80,87 @@ class _DetailPageState extends State<DetailPage> {
     setState(() => _editingPosition = true);
   }
 
+  /// Computers and tablets on their side: a video takes the whole window, as
+  /// 16:9 beside the details would leave either of them too small.
+  bool get _takesWindow {
+    final window = MediaQuery.sizeOf(context);
+    return isWide(context) && window.width > window.height &&
+        (usesMouse || window.shortestSide >= 600) && !_c.session.isIdle;
+  }
+
+  /// Whether leaving the video shows the details, instead of the page before.
+  bool get _hasDetails => _takesWindow && !widget.args.autoPlay;
+
   void _back() {
-    _fullscreen ? _setFullscreen(false) : Navigator.pop(context);
+    if (_fullscreen && !_takesWindow) return _setFullscreen(false);
+    final stay = _hasDetails;
+    _setFullscreen(false);
+    stay ? _c.session.stop() : Navigator.pop(context);
+  }
+
+  Map<ShortcutActivator, VoidCallback> _shortcuts() {
+    final player = _playerKey.currentState;
+    if (player == null || _c.session.isIdle || _editingPosition) return const {};
+    return {
+      const SingleActivator(LogicalKeyboardKey.space): player.togglePlay,
+      const SingleActivator(LogicalKeyboardKey.keyK): player.togglePlay,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => player.seek(-10),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () => player.seek(10),
+      if (usesMouse && (_fullscreen || _takesWindow)) ...{
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => player.changeVolume(0.1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => player.changeVolume(-0.1),
+      },
+      const SingleActivator(LogicalKeyboardKey.keyM): player.toggleMute,
+      const SingleActivator(LogicalKeyboardKey.keyF): () => _setFullscreen(!_fullscreen),
+      if (_fullscreen)
+        const SingleActivator(LogicalKeyboardKey.escape): () => _setFullscreen(false),
+    };
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_fullscreen,
-    onPopInvokedWithResult: (popped, _) {
-      // The position editor handles its own back press.
-      if (!popped && !_editingPosition) _setFullscreen(false);
-    },
-    child: CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.space): _engine.togglePlay,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _engine.seekBy(-10000),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _engine.seekBy(10000),
-        const SingleActivator(LogicalKeyboardKey.keyF): () => _setFullscreen(!_fullscreen),
-        if (_fullscreen && !_editingPosition)
-          const SingleActivator(LogicalKeyboardKey.escape): () => _setFullscreen(false),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_c, _c.session]),
+    builder: (context, _) => PopScope(
+      canPop: !_fullscreen && !_hasDetails,
+      onPopInvokedWithResult: (popped, _) {
+        // The position editor handles its own back press.
+        if (!popped && !_editingPosition) _back();
       },
-      child: Focus(autofocus: true, child: _page()),
-    ),
-  );
-
-  Widget _page() => Scaffold(
-      body: ListenableBuilder(
-        listenable: Listenable.merge([_c, _c.session]),
-        builder: (context, _) {
-          final player = _player();
-          if (_fullscreen) {
-            return Stack(fit: StackFit.expand, children: [
-              player,
-              if (_editingPosition)
-                PositionEditorLayer(
-                  onClose: () => setState(() => _editingPosition = false)),
-            ]);
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (_, event) {
+          for (final MapEntry(key: keys, value: act) in _shortcuts().entries) {
+            if (!keys.accepts(event, HardwareKeyboard.instance)) continue;
+            act();
+            return KeyEventResult.handled;
           }
-          return Column(children: [
-            ColoredBox(
-              color: Colors.black,
-              child: SafeArea(
-                bottom: false,
-                // Leaves room for the details on a wide window.
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
-                  child: Center(
-                    heightFactor: 1,
-                    child: AspectRatio(aspectRatio: 16 / 9, child: player)))),
-            ),
-            Expanded(child: _body()),
-          ]);
+          return KeyEventResult.ignored;
         },
-      ),
-  );
+        child: Scaffold(body: _page()))));
+
+  Widget _page() {
+    final player = _player();
+    if (_fullscreen || _takesWindow) {
+      return Stack(fit: StackFit.expand, children: [
+        player,
+        if (_editingPosition)
+          PositionEditorLayer(onClose: () => setState(() => _editingPosition = false)),
+      ]);
+    }
+    final window = MediaQuery.sizeOf(context);
+    return Column(children: [
+      ColoredBox(
+        color: Colors.black,
+        child: SafeArea(
+          bottom: false,
+          child: SizedBox(
+            width: double.infinity,
+            // Leaves room for the details on a wide window.
+            height: math.min(window.width * 9 / 16, window.height * 0.6),
+            child: player))),
+      Expanded(child: _body()),
+    ]);
+  }
 
   Widget _player() {
     final e = _c.selected;
@@ -139,6 +169,7 @@ class _DetailPageState extends State<DetailPage> {
       key: _playerKey,
       engine: _engine,
       fullscreen: _fullscreen,
+      fillsWindow: _fullscreen || _takesWindow,
       onToggleFullscreen: () => _setFullscreen(!_fullscreen),
       onBack: _back,
       onPlayIdle: _c.playCurrent,
@@ -149,6 +180,7 @@ class _DetailPageState extends State<DetailPage> {
           _c.series?.posterUrl ??
           _c.movie?.posterUrl,
       title: _c.title.orNull ?? _c.session.target?.historyTitle ?? _c.session.target?.title ?? '',
+      logoUrl: _c.logoUrl,
       subtitle: _c.session.target?.episodeTitle,
       onPrevious: prev == null ? null : () => _c.playEpisode(prev),
     );

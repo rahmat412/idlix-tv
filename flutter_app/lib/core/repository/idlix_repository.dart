@@ -11,6 +11,7 @@ import '../store/auth_session_store.dart';
 import '../util/json.dart';
 import '../util/locale_helper.dart';
 import '../util/text.dart';
+import 'playback_gate.dart';
 import 'subdl_repository.dart';
 
 class PlaybackException implements Exception {
@@ -57,6 +58,51 @@ class IdlixRepository {
   static const _cacheTtl = Duration(minutes: 30);
   static final _cache = <String, (ResolvedPlayback, DateTime)>{};
   static void clearPlaybackCache() => _cache.clear();
+
+  static final _gates = <String, Future<PlaybackGate>>{};
+  static String _key(String type, String id) =>
+      '${AuthSessionStore.instance.value?.id.orNull ?? 'guest'}:$type:$id';
+
+  static ResolvedPlayback? _cached(String key) {
+    final hit = _cache[key];
+    return hit != null && DateTime.now().difference(hit.$2) < _cacheTtl ? hit.$1 : null;
+  }
+
+  /// Starts the waiting time of a video that the viewer may play next.
+  Future<void> prepare(String contentType, String contentId) async {
+    final key = _key(contentType, contentId);
+    if (_cached(key) != null) return;
+    final asked = _gates[key];
+    if (asked != null && (await _orNull(() => asked))?.isUsable == true) return;
+    final gate = _gates[key] = _openGate(contentType, contentId);
+    // A failure is told when the viewer presses Play, by asking again.
+    if (await _orNull(() => gate) == null && _gates[key] == gate) _gates.remove(key);
+  }
+
+  Future<PlaybackGate> _openGate(String type, String id) async {
+    final r = await _api.get(
+      _api.url('/api/watch/play-info/${type == 'episode' ? 'episode' : 'movie'}/$id'));
+    if (!r.ok) {
+      throw PlaybackException(r.errorMessage(
+        'Gagal memperoleh info pemutaran (HTTP ${r.status})'));
+    }
+    final info = PlayInfo.fromJson(r.json);
+    if (info.gateToken.isBlank) {
+      throw const PlaybackException('Gagal memperoleh token pemutaran');
+    }
+    // Later POSTs go straight to the mirror that answered; a redirect would
+    // turn them into GETs.
+    return PlaybackGate(info, r.uri.origin);
+  }
+
+  /// Kept until it is used: whoever leaves and comes back goes on waiting.
+  Future<PlaybackGate> _gateFor(String type, String id) async {
+    final key = _key(type, id);
+    final asked = _gates[key];
+    final ready = asked == null ? null : await _orNull(() => asked);
+    if (ready != null && ready.isUsable) return ready;
+    return _gates[key] = _openGate(type, id);
+  }
 
   final _api = ApiClient.instance;
 
@@ -199,10 +245,8 @@ class IdlixRepository {
     CancelToken? cancel,
   }) async {
     final token = cancel ?? CancelToken();
-    final user = AuthSessionStore.instance.value?.id.orNull ?? 'guest';
-    final key = '$user:$contentType:$contentId';
-    final hit = _cache[key];
-    if (hit != null && DateTime.now().difference(hit.$2) < _cacheTtl) return hit.$1;
+    final key = _key(contentType, contentId);
+    if (_cached(key) case final hit?) return hit;
     try {
       final resolved = await _resolve(
         contentType, contentId, contentTitle, onCountdown, onVerification, token,
@@ -250,25 +294,11 @@ class IdlixRepository {
     }
     cancel.throwIfCancelled();
 
-    final infoRes = await _api.get(
-      _api.url('/api/watch/play-info/${type == 'episode' ? 'episode' : 'movie'}/$id'),
-    );
-    if (!infoRes.ok) {
-      throw PlaybackException(infoRes.errorMessage(
-        'Gagal memperoleh info pemutaran (HTTP ${infoRes.status})',
-      ));
-    }
-    final info = PlayInfo.fromJson(infoRes.json);
-    if (info.gateToken.isBlank) {
-      throw const PlaybackException('Gagal memperoleh token pemutaran');
-    }
-    // Later POSTs go straight to the mirror that answered; a redirect would
-    // turn them into GETs.
-    final origin = infoRes.uri.origin;
+    final gate = onCountdown == null ? await _openGate(type, id) : await _gateFor(type, id);
+    cancel.throwIfCancelled();
+    final PlaybackGate(:info, :origin) = gate;
     final did = didFromGateToken(info.gateToken) ?? _api.deviceId;
     _api.cookieJar.upsert(Uri.parse('$origin/'), 'did', did);
-
-    await _countdown(info, onCountdown, cancel);
 
     var prompts = 0;
     Future<String> verify(String siteKey, String action) async {
@@ -286,19 +316,23 @@ class IdlixRepository {
       return t!;
     }
 
-    final gate = info.verification;
-    String? verification;
-    if (gate != null && gate.siteKey.isNotBlank) {
-      verification = await verify(gate.siteKey, gate.action);
-    }
+    // The viewer can complete the check while the waiting time runs.
+    final check = info.verification;
+    final checked = check == null || check.siteKey.isBlank
+        ? Future<String?>.value()
+        : verify(check.siteKey, check.action);
+    await Future.wait([_countdown(gate, onCountdown, cancel), checked], eagerError: true);
+    final verification = await checked;
 
+    if (onCountdown != null) _gates.remove(_key(type, id)); // Starts one video only.
     final claim = await _claim(origin, info, verification, verify, () => prompts, cancel);
     final redeemed = await _redeem(origin, claim);
     cancel.throwIfCancelled();
 
     final subs = asList(redeemed['subtitles'], SubtitleTrack.fromJson).toList();
     final lang = LocaleHelper.preferredLanguage;
-    if (!subs.any((s) => s.lang.toLowerCase() == lang)) {
+    // A viewer who waits gets it later, from the session.
+    if (onCountdown == null && !subs.any((s) => s.lang.toLowerCase() == lang)) {
       final extra = await SubdlRepository.instance.fetchForLanguage(
         title: title, type: type == 'episode' ? 'tv' : 'movie', lang: lang,
       );
@@ -319,13 +353,13 @@ class IdlixRepository {
   }
 
   /// Waits until the server-side gate unlocks.
-  Future<void> _countdown(PlayInfo info, void Function(int)? tick, CancelToken cancel) async {
-    final waitMs = info.serverNow > 0 && info.unlockAt > info.serverNow
-        ? info.unlockAt - info.serverNow
-        : 15000;
-    for (var left = waitMs ~/ 1000; left > 0; left--) {
-      tick?.call(left);
-      await cancel.delay(const Duration(seconds: 1));
+  Future<void> _countdown(
+    PlaybackGate gate, void Function(int)? tick, CancelToken cancel) async {
+    for (var left = gate.left; left > Duration.zero; left = gate.left) {
+      final seconds = (left.inMilliseconds / 1000).ceil();
+      tick?.call(seconds);
+      // Up to the next whole second.
+      await cancel.delay(left - Duration(seconds: seconds - 1));
     }
     tick?.call(0);
   }

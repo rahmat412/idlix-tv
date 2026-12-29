@@ -205,6 +205,12 @@ class S {
   String jumpingTo(Object a1) => _t('Jumping to $a1…', 'Melompat ke $a1…');
   String get playNextEpisode => _t('Play Next', 'Putar Sekarang');
   String nextEpisodeInSeconds(int a1) => _t('Auto-playing in ${a1}s', 'Putar otomatis dalam ${a1}s');
+  String get speed => _t('Speed', 'Kecepatan');
+  String get lock => _t('Lock', 'Kunci');
+  String get watchCredits => _t('Watch credits', 'Tonton kredit');
+  String nextEpisodeIn(int a1) => _t('Next episode in ${a1}s', 'Episode berikutnya dalam ${a1}s');
+  String get youAreWatching => _t("You're watching", 'Sedang Anda tonton');
+  String get volume => _t('Volume', 'Volume');
   String get dismiss => _t('Dismiss', 'Tutup');
   String get fullscreen => _t('Fullscreen', 'Layar Penuh');
   String get exitFullscreen => _t('Exit Fullscreen', 'Keluar Layar Penuh');
@@ -420,7 +426,6 @@ class S {
   String get jumpToTimeHint => _t('mm:ss or hh:mm:ss', 'mm:ss atau hh:mm:ss');
   String get jumpToTimeInvalid => _t('Enter a time within the video length', 'Masukkan waktu dalam durasi video');
   String get previousEpisode => _t('Previous episode', 'Episode sebelumnya');
-  String get nextEpisodeButtonLabel => _t('Next episode', 'Episode berikutnya');
   String get aspectRatio => _t('Aspect ratio', 'Rasio aspek');
   String get aspectOriginal => _t('Original', 'Asli');
   String get aspectStretch => _t('Stretch', 'Regang');

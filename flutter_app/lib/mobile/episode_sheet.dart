@@ -12,7 +12,7 @@ import 'player_sheets.dart';
 
 Future<void> showEpisodes(BuildContext context, EpisodeBrowser browser) {
   browser.open();
-  return showPlayerSheet(context, (context) => ListenableBuilder(
+  return showPlayerPanel(context, (context) => ListenableBuilder(
     listenable: browser,
     builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SheetHeader(S.current.episodes),
