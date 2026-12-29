@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ import 'downloads/download_store.dart';
 import 'l10n/strings.dart';
 import 'mobile/mobile_shell.dart';
 import 'platform/desktop_web_view.dart';
+import 'platform/mac_window.dart';
 import 'tv/tv_shell.dart';
 import 'ui/app_colors.dart';
 
@@ -77,5 +79,6 @@ class IdlixApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(tv: AppInfo.isTv),
     scrollBehavior: const _Scrolling(),
+    builder: Platform.isMacOS ? (_, app) => MacWindow(child: app!) : null,
     home: AppInfo.isTv ? const TvShell() : const MobileShell());
 }

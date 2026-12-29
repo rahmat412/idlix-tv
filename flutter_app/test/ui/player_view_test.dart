@@ -12,6 +12,7 @@ import 'package:idlix/mobile/player_timeline.dart';
 import 'package:idlix/mobile/player_view.dart';
 import 'package:idlix/playback/playback_session.dart';
 import 'package:idlix/ui/app_colors.dart';
+import 'package:idlix/ui/net_image.dart';
 import 'package:idlix/ui/starting_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -26,6 +27,7 @@ void main() {
   late FakeVideo video;
   late PlaybackSession session;
   void Function(int)? countdown;
+  var windowButtons = true;
   final s = S.current;
 
   setUpAll(() async {
@@ -53,9 +55,13 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final messenger = t.binding.defaultBinaryMessenger;
+    windowButtons = true;
     for (final name in ['idlix/window', 'fullscreen_window']) {
       final channel = MethodChannel(name);
-      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'showButtons') windowButtons = call.arguments as bool;
+        return null;
+      });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
     session = PlaybackSession(sources: PlaybackSources(
@@ -85,8 +91,13 @@ void main() {
     return c;
   }
 
+  /// On the picture of a phone, among the other buttons of a wide window.
+  Finder playButton() => find.byTooltip(s.playNow).evaluate().isNotEmpty
+      ? find.byTooltip(s.playNow)
+      : find.byIcon(Icons.play_arrow).first;
+
   Future<void> play(WidgetTester t) async {
-    await t.tap(find.byTooltip(s.playNow));
+    await t.tap(playButton());
     await settle(t, 6);
     expect(session.error, isNull);
     expect(video.playing, isTrue);
@@ -101,11 +112,12 @@ void main() {
   bool shown(WidgetTester t) => find.byType(PlayerTimeline).hitTestable().evaluate().isNotEmpty;
 
   for (final size in const [Size(1100, 760), Size(1920, 1000), Size(700, 600)]) {
-    testWidgets('fills the width, then the window, with back in the corner at $size', (t) async {
+    testWidgets('a wide picture, then the whole window, with back in the corner at $size', (t) async {
       await open(t, size);
-      expect(player(t).topLeft, Offset.zero);
-      expect(player(t).width, size.width);
-      expect(player(t).height, lessThanOrEqualTo(size.height * 0.6));
+      final picture = t.getRect(find.byType(NetImage).first);
+      expect((picture.topLeft, picture.width), (Offset.zero, size.width));
+      expect(t.getBottomLeft(find.text(s.myList)).dy, lessThanOrEqualTo(picture.bottom));
+      expect(picture.bottom, lessThan(size.height));
       expect(t.getTopLeft(find.byTooltip(s.back)), const Offset(8, 8));
       expect(headStarts, ['movie f']);
 
@@ -176,6 +188,20 @@ void main() {
     expect(find.text('00:20'), findsOneWidget);
     await close(t);
   }, variant: _computer);
+
+  testWidgets('the buttons of a Mac window hide with the controls', (t) async {
+    await open(t, const Size(1100, 760));
+    await play(t);
+    expect(windowButtons, isTrue);
+    await t.pump(Duration(milliseconds: PlayerSettingsStore.instance.autoHideDelayMs));
+    await t.pump(const Duration(seconds: 1));
+    expect((shown(t), windowButtons), (false, false));
+    session.stop();
+    await settle(t, 2);
+    expect(find.text(s.myList), findsOneWidget);
+    expect(windowButtons, isTrue);
+    await close(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('keyboard: pause, skip, volume, mute and full screen', (t) async {
     await open(t, const Size(1100, 760));
@@ -281,7 +307,7 @@ void main() {
   testWidgets('the start screen counts down with the title', (t) async {
     final gate = Future<void>.delayed(const Duration(seconds: 4));
     await open(t, const Size(1100, 760), until: gate);
-    await t.tap(find.byTooltip(s.playNow));
+    await t.tap(playButton());
     await t.pump();
     countdown!(3);
     await t.pump();

@@ -67,12 +67,12 @@ class CommentView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.current, c = comment;
     const muted = TextStyle(fontSize: 11, color: AppColors.textDim);
-    const body = TextStyle(fontSize: 13, height: 1.4, color: AppColors.text);
+    const body = TextStyle(fontSize: 13, height: 1.35, color: AppColors.text);
     final text = c.replyTo == null ? c.text : '@${c.replyTo} ${c.text}';
     return Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-      _Avatar(c, isReply ? 26 : 34),
+      _Avatar(c, isReply ? 24 : 30),
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 3, children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 1, children: [
           Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text(c.author, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
@@ -84,6 +84,14 @@ class CommentView extends StatelessWidget {
               Text('★ $rating/10', style: const TextStyle(
                 fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.gold)),
             if (c.createdAt case final time?) Text(s.ago(time), style: muted),
+            if (c.likes > 0)
+              Semantics(
+                label: s.likes(c.likes),
+                excludeSemantics: true,
+                child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+                  const Icon(Icons.favorite_border, size: 12, color: AppColors.textDim),
+                  Text(compactCount(c.likes), style: muted),
+                ])),
           ]),
           if (c.removed)
             Text(s.commentRemoved, style: body.copyWith(
@@ -94,14 +102,6 @@ class CommentView extends StatelessWidget {
             MoreText(text, lines: 6, style: body)
           else
             Text(text, style: body),
-          if (c.likes > 0)
-            Semantics(
-              label: s.likes(c.likes),
-              excludeSemantics: true,
-              child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
-                const Icon(Icons.favorite_border, size: 13, color: AppColors.textDim),
-                Text(compactCount(c.likes), style: muted),
-              ])),
         ])),
     ]);
   }

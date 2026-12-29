@@ -5,6 +5,7 @@ import '../features/catalog_feed.dart';
 import '../features/search_start.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
+import 'card_row.dart';
 import 'filter_sheet.dart';
 import 'listing_page.dart';
 import 'media_widgets.dart';
@@ -108,43 +109,52 @@ class _SearchPageState extends State<SearchPage> {
       child: PosterGrid(_feed.results, onLeave: () => _recent.add(_feed.query)));
   }
 
-  Widget _suggestions(S s) => ListView(
-    padding: const EdgeInsets.only(bottom: 24),
-    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    children: [
-      if (_recent.value.isNotEmpty) ...[
-        _title(s.recentSearches, action: TextButton(
-          onPressed: _recent.clear, child: Text(s.clearAll))),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final term in _recent.value)
-              InputChip(
-                label: Text(term, style: const TextStyle(fontSize: 12)),
-                backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.surfaceVariant),
-                deleteButtonTooltipMessage: s.delete,
-                onDeleted: () => _recent.remove(term),
-                onPressed: () => _pick(term)),
-          ])),
-      ],
-      if (_start.top.isNotEmpty) ...[
-        _title(s.topSearches),
-        for (final (i, term) in _start.top.indexed)
-          ListTile(
-            dense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            leading: SizedBox(
-              width: 28,
-              child: Text('${i + 1}', textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold,
-                  color: i < 3 ? AppColors.red : AppColors.textDim))),
-            title: Text(term, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14)),
-            onTap: () => _pick(term)),
-      ],
-    ]);
+  Widget _suggestions(S s) {
+    final rows = isWide(context) ? (_start.top.length / 2).ceil() : _start.top.length;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        if (_recent.value.isNotEmpty) ...[
+          _title(s.recentSearches, action: TextButton(
+            onPressed: _recent.clear, child: Text(s.clearAll))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final term in _recent.value)
+                InputChip(
+                  label: Text(term, style: const TextStyle(fontSize: 12)),
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: AppColors.surfaceVariant),
+                  deleteButtonTooltipMessage: s.delete,
+                  onDeleted: () => _recent.remove(term),
+                  onPressed: () => _pick(term)),
+            ])),
+        ],
+        if (_start.top.isNotEmpty) ...[
+          _title(s.topSearches),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var from = 0; from < _start.top.length; from += rows)
+              Expanded(child: Column(children: [
+                for (final (i, term) in _start.top.indexed.skip(from).take(rows)) _ranked(i, term),
+              ])),
+          ]),
+        ],
+      ]);
+  }
+
+  Widget _ranked(int i, String term) => ListTile(
+    dense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+    leading: SizedBox(
+      width: 28,
+      child: Text('${i + 1}', textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 16, fontWeight: FontWeight.bold,
+          color: i < 3 ? AppColors.red : AppColors.textDim))),
+    title: Text(term, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 14)),
+    onTap: () => _pick(term));
 
   Widget _title(String text, {Widget? action}) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),

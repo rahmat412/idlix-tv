@@ -22,7 +22,7 @@ import '../ui/title_standing.dart';
 import '../ui/trailer.dart';
 import '../ui/watched_mark.dart';
 import 'card_row.dart';
-import 'comments_section.dart';
+import 'comments_sheet.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'listing_page.dart';
@@ -91,6 +91,11 @@ class _DetailPageState extends State<DetailPage> {
   /// Whether leaving the video shows the details, instead of the page before.
   bool get _hasDetails => _takesWindow && !widget.args.autoPlay;
 
+  /// Room for a large picture with the title on it, that scrolls with the page.
+  bool get _roomy => isWide(context) && MediaQuery.sizeOf(context).height >= 500;
+
+  double get _margin => _roomy ? homeMargin(context) : 16;
+
   void _back() {
     if (_fullscreen && !_takesWindow) return _setFullscreen(false);
     final stay = _hasDetails;
@@ -147,11 +152,27 @@ class _DetailPageState extends State<DetailPage> {
           PositionEditorLayer(onClose: () => setState(() => _editingPosition = false)),
       ]);
     }
+    if (_roomy && _c.session.isIdle) {
+      return Stack(fit: StackFit.expand, children: [
+        _body(picture: true),
+        Align(
+          alignment: Alignment.topLeft,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: IconButton(
+                tooltip: S.current.back, iconSize: 32, onPressed: _back,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.black45, foregroundColor: Colors.white),
+                icon: const Icon(Icons.arrow_back))))),
+      ]);
+    }
     final window = MediaQuery.sizeOf(context);
     return Column(children: [
       ColoredBox(
         color: Colors.black,
         child: SafeArea(
+          top: !usesMouse,
           bottom: false,
           child: SizedBox(
             width: double.infinity,
@@ -174,11 +195,7 @@ class _DetailPageState extends State<DetailPage> {
       onBack: _back,
       onPlayIdle: _c.playCurrent,
       onEditPosition: _editPosition,
-      previewImage: e?.stillUrl.orNull ??
-          _c.series?.backdropUrl.orNull ??
-          _c.movie?.backdropUrl.orNull ??
-          _c.series?.posterUrl ??
-          _c.movie?.posterUrl,
+      previewImage: e?.stillUrl.orNull ?? _picture,
       title: _c.title.orNull ?? _c.session.target?.historyTitle ?? _c.session.target?.title ?? '',
       logoUrl: _c.logoUrl,
       subtitle: _c.session.target?.episodeTitle,
@@ -186,7 +203,12 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  Widget _body() {
+  String? get _picture => _c.series?.backdropUrl.orNull ??
+      _c.movie?.backdropUrl.orNull ??
+      _c.series?.posterUrl ??
+      _c.movie?.posterUrl;
+
+  Widget _body({bool picture = false}) {
     if (_c.loading) {
       return const Center(child: CircularProgressIndicator(color: AppColors.red));
     }
@@ -202,35 +224,127 @@ class _DetailPageState extends State<DetailPage> {
       listenable: Listenable.merge(
         [DownloadStore.instance, MyList.instance, WatchHistoryStore.instance]),
       builder: (context, _) => CustomScrollView(slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          sliver: SliverList.list(children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TitleLogo(_c.title, _c.logoUrl, width: 260, height: 72, fontSize: 20)),
-            if (_c.tagline case final tagline?)
-              Text(tagline, style: const TextStyle(
-                fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textMuted)),
-            const SizedBox(height: 8),
-            _meta(),
-            const SizedBox(height: 14),
-            _playButton(),
-            const SizedBox(height: 8),
-            _actions(),
-            ..._about(),
-          ]),
-        ),
+        if (picture) ...[
+          SliverToBoxAdapter(child: _hero()),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(_margin, 12, _margin, 0),
+            sliver: SliverToBoxAdapter(child: _aboutBeside())),
+        ] else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(_margin, 12, _margin, 0),
+            sliver: SliverList.list(children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TitleLogo(_c.title, _c.logoUrl,
+                  width: 260, height: 72, fontSize: 20, snug: true)),
+              const SizedBox(height: 4),
+              ?_tagline(),
+              const SizedBox(height: 6),
+              _meta(),
+              const SizedBox(height: 12),
+              SizedBox(width: double.infinity, child: _playButton()),
+              const SizedBox(height: 4),
+              Row(children: [
+                for (final (icon, label, onTap) in _actions()) _action(icon, label, onTap),
+              ]),
+              if (TitleStanding.hasAny(_c)) TitleStanding(_c),
+              if (_c.genres.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 8), child: _genres()),
+              if (_overview case final overview?)
+                Padding(padding: const EdgeInsets.only(top: 10), child: overview),
+              ?_credit(),
+              Padding(padding: const EdgeInsets.only(top: 6), child: _comments()),
+            ])),
         if (_c.isSeries) ..._episodes(),
         ..._cast(),
         if (_c.related.isNotEmpty)
           SliverToBoxAdapter(
-            child: PosterRow(S.current.moreLikeThis, _c.related, onLeave: _engine.pause)),
-        CommentsSection(_c.comments, targets: _c.commentTargets),
+            child: PosterRow(S.current.moreLikeThis, _c.related,
+              onLeave: _engine.pause, margin: _margin)),
         SliverToBoxAdapter(
           child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
       ]),
     );
   }
+
+  /// The title on its picture, with what can be done with it.
+  Widget _hero() {
+    final window = MediaQuery.sizeOf(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: math.min(window.width * 9 / 16, window.height * 0.68)),
+      child: Stack(alignment: Alignment.bottomLeft, children: [
+        // Short of the shade, or its last line would show through.
+        Positioned.fill(
+          bottom: 1, child: NetImage(_picture, alignment: Alignment.topCenter)),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                stops: [0, 0.65], colors: [Color(0xD90E0E12), Colors.transparent])))),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                stops: [0, 0.2, 0.5, 1],
+                colors: [
+                  Color(0x800E0E12), Colors.transparent, Colors.transparent,
+                  AppColors.background,
+                ])))),
+        Padding(
+          padding: EdgeInsets.fromLTRB(_margin, 72, _margin, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              TitleLogo(_c.title, _c.logoUrl,
+                width: 360, height: 130, fontSize: 34, snug: true),
+              ?_tagline(),
+              Wrap(
+                spacing: 20, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
+                children: [_meta(), if (TitleStanding.hasAny(_c)) TitleStanding(_c)]),
+              Wrap(spacing: 10, runSpacing: 8, children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420), child: _playButton()),
+                for (final (icon, label, onTap) in _actions())
+                  SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(backgroundColor: Colors.black38),
+                      onPressed: onTap, icon: icon, label: Text(label))),
+              ]),
+            ])),
+      ]));
+  }
+
+  Widget _aboutBeside() {
+    final about = [?_overview, if (_c.genres.isNotEmpty) _genres(), ?_credit()];
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 40, children: [
+      if (about.isNotEmpty)
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, spacing: 8, children: about)),
+      Expanded(flex: 2, child: _comments()),
+    ]);
+  }
+
+  Widget _comments() => CommentsCard(_c.comments, onOpen: () {
+    final window = MediaQuery.sizeOf(context);
+    final video = MediaQuery.paddingOf(context).top + window.width * 9 / 16;
+    showComments(context, _c.comments,
+      targets: () => _c.commentTargets,
+      // Below the video of a phone, which goes on meanwhile.
+      height: _roomy ? 0.85 : (1 - video / window.height).clamp(0.5, 0.9),
+      barrier: _roomy ? null : Colors.transparent);
+  });
+
+  Widget? _tagline() => switch (_c.tagline) {
+    null => null,
+    final tagline => Text(tagline, style: const TextStyle(
+      fontSize: 13, fontStyle: FontStyle.italic, color: AppColors.textMuted)),
+  };
 
   Widget _meta() {
     Widget chip(Widget child) => Container(
@@ -264,8 +378,7 @@ class _DetailPageState extends State<DetailPage> {
         ? '${_c.playLabel}: ${e.name}'
         : _c.playLabel;
     return SizedBox(
-      width: double.infinity,
-      height: 48,
+      height: 44,
       child: FilledButton.icon(
         onPressed: session.loading || playing ? null : _c.playCurrent,
         style: FilledButton.styleFrom(
@@ -283,8 +396,8 @@ class _DetailPageState extends State<DetailPage> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(spacing: 4, children: [
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(spacing: 2, children: [
           SizedBox.square(dimension: 24, child: Center(child: icon)),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
@@ -293,7 +406,7 @@ class _DetailPageState extends State<DetailPage> {
     ),
   );
 
-  Widget _actions() {
+  List<(Widget, String, VoidCallback?)> _actions() {
     final s = S.current;
     final e = _c.selected;
     final id = _c.isSeries ? e?.id : _c.movie?.id;
@@ -301,8 +414,8 @@ class _DetailPageState extends State<DetailPage> {
     final entry = _c.listEntry;
     final listed = entry != null && MyList.instance.contains(entry);
     void start() => _c.isSeries ? (e == null ? null : _c.downloadEpisode(e, _c.selectedSeason)) : _c.downloadMovie();
-    return Row(children: [
-      _action(
+    return [
+      (
         DownloadStateIcon(item),
         switch (item?.status) {
           null => s.downloadAction,
@@ -311,15 +424,17 @@ class _DetailPageState extends State<DetailPage> {
           DownloadStatus.failed => s.downloadFailedRetry,
           _ => '${item!.progressPercent}%',
         },
-        id == null ? null : () => item == null ? start() : _downloadSheet(item)),
-      _action(
+        id == null ? null : () => item == null ? start() : _downloadSheet(item),
+      ),
+      (
         Icon(listed ? Icons.check : Icons.add),
         listed ? s.inMyList : s.myList,
-        entry == null ? null : () => toggleMyList(context, entry)),
+        entry == null ? null : () => toggleMyList(context, entry),
+      ),
       if (_c.trailerUrl case final url?)
-        _action(const Icon(Icons.smart_display_outlined), s.trailer, () => _openTrailer(url)),
-      _action(const Icon(Icons.share, size: 20), s.share, _share),
-    ]);
+        (const Icon(Icons.smart_display_outlined), s.trailer, () => _openTrailer(url)),
+      (const Icon(Icons.share, size: 20), s.share, _share),
+    ];
   }
 
   Future<void> _openTrailer(String url) async {
@@ -352,44 +467,33 @@ class _DetailPageState extends State<DetailPage> {
           openListing(context, listing);
         };
 
-  List<Widget> _about() {
-    final genres = _c.genres;
-    final overview = (_c.movie?.overview ?? _c.series?.overview).orNull;
-    return [
-      if (TitleStanding.hasAny(_c)) ...[
-        const SizedBox(height: 8),
-        TitleStanding(_c),
-      ],
-      if (genres.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final g in genres)
-            Material(
-              color: Colors.transparent,
-              shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _opens(_c.ofGenre(g)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Text(g.name,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted))))),
-        ]),
-      ],
-      if (overview != null) ...[
-        const SizedBox(height: 12),
-        MoreText(overview, lines: 3, style: const TextStyle(
-          fontSize: 13, height: 1.45, color: AppColors.textMuted)),
-      ],
-      if (_c.credit case (final role, final people)) ...[
-        const SizedBox(height: 4),
-        Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('$role:', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-          for (final p in people) _maker(p),
-        ]),
-      ],
-    ];
-  }
+  Widget _genres() => Wrap(spacing: 6, runSpacing: 6, children: [
+    for (final g in _c.genres)
+      Material(
+        color: Colors.transparent,
+        shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _opens(_c.ofGenre(g)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Text(g.name,
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted))))),
+  ]);
+
+  Widget? get _overview => switch ((_c.movie?.overview ?? _c.series?.overview).orNull) {
+    null => null,
+    final text => MoreText(text, lines: _roomy ? 5 : 3, style: const TextStyle(
+      fontSize: 13, height: 1.45, color: AppColors.textMuted)),
+  };
+
+  Widget? _credit() => switch (_c.credit) {
+    null => null,
+    (final role, final people) => Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Text('$role:', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      for (final p in people) _maker(p),
+    ]),
+  };
 
   Widget _maker(Person person) {
     final open = _opens(_c.ofPerson(person, maker: true));
@@ -410,7 +514,7 @@ class _DetailPageState extends State<DetailPage> {
     final seasons = _c.series!.seasons;
     return [
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 8, 0),
+        padding: EdgeInsets.fromLTRB(_margin, 12, _margin - 8, 0),
         sliver: SliverToBoxAdapter(
           child: Row(children: [
             Expanded(
@@ -435,7 +539,7 @@ class _DetailPageState extends State<DetailPage> {
             height: 48,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: _margin),
               itemCount: seasons.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) => ChoiceChip(
@@ -456,11 +560,19 @@ class _DetailPageState extends State<DetailPage> {
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator(color: AppColors.red)))),
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        sliver: SliverList.separated(
-          itemCount: _c.listedEpisodes.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i])),
+        padding: EdgeInsets.fromLTRB(_margin, 4, _margin, 0),
+        sliver: _roomy
+            ? SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 520, mainAxisSpacing: 8, crossAxisSpacing: 8,
+                  mainAxisExtent:
+                      20 + math.max(63, MediaQuery.textScalerOf(context).scale(46) * 1.45 + 4)),
+                itemCount: _c.listedEpisodes.length,
+                itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i]))
+            : SliverList.separated(
+                itemCount: _c.listedEpisodes.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (_, i) => _episodeCard(_c.listedEpisodes[i])),
       ),
     ];
   }
@@ -523,16 +635,16 @@ class _DetailPageState extends State<DetailPage> {
     if (cast.isEmpty) return const [];
     return [
       SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+        padding: EdgeInsets.fromLTRB(_margin, 16, _margin, 8),
         sliver: SliverToBoxAdapter(
           child: Text(S.current.cast,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)))),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 128,
+          height: 72 + MediaQuery.textScalerOf(context).scale(47),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: _margin),
             itemCount: cast.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, i) => SizedBox(

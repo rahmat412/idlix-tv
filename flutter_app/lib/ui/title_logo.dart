@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 class TitleLogo extends StatelessWidget {
   const TitleLogo(this.title, this.logoUrl, {
     super.key, required this.width, required this.height, required this.fontSize,
-    this.alignment = Alignment.bottomLeft,
+    this.alignment = Alignment.bottomLeft, this.snug = false,
   });
   final String title, logoUrl;
   final double width, height, fontSize;
   final Alignment alignment;
+
+  /// Leaves no space around the lettering.
+  final bool snug;
 
   @override
   Widget build(BuildContext context) {
@@ -23,8 +26,10 @@ class TitleLogo extends StatelessWidget {
       excludeSemantics: true,
       child: CachedNetworkImage(
         imageUrl: logoUrl,
-        imageBuilder: (_, image) => SizedBox(
-          width: width, height: height,
+        imageBuilder: (_, image) => ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: snug ? 0 : width, maxWidth: width,
+            minHeight: snug ? 0 : height, maxHeight: height),
           child: Image(image: image, fit: BoxFit.contain, alignment: alignment)),
         placeholder: (_, _) => SizedBox(width: width, height: height),
         errorWidget: (_, _, _) => text));
