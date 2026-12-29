@@ -176,7 +176,7 @@ class _HeroPagerState extends State<HeroPager> {
       Expanded(child: _listed(m, (listed) => _iconAction(
         listed ? Icons.check : Icons.add,
         listed ? S.current.inMyList : S.current.myList,
-        () => toggleMyList(context, m)))),
+        () => toggleSaved(context, MyList.instance, m)))),
       _play(m),
       Expanded(child: _iconAction(Icons.info_outline, S.current.info,
         () => openDetail(context, DetailArgs.media(m)))),
@@ -195,7 +195,7 @@ class _HeroPagerState extends State<HeroPager> {
         Wrap(spacing: 12, runSpacing: 8, children: [
           _play(m),
           _listed(m, (listed) => OutlinedButton.icon(
-            onPressed: () => toggleMyList(context, m),
+            onPressed: () => toggleSaved(context, MyList.instance, m),
             icon: Icon(listed ? Icons.check : Icons.add),
             label: Text(listed ? S.current.inMyList : S.current.myList))),
           OutlinedButton.icon(

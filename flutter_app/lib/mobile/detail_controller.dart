@@ -173,7 +173,7 @@ class DetailController extends ChangeNotifier {
     return '${[s.resume, ?label].join(' ')} • ${s.remainingMinutes(left)}';
   }
 
-  /// The title as it is kept in My List.
+  /// The title as it is kept in My List and Favourites.
   MediaItem? get listEntry {
     final m = movie, d = series;
     if (d != null) {

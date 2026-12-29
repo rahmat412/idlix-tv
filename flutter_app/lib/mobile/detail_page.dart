@@ -17,6 +17,7 @@ import '../playback/player_engine.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/more_text.dart';
+import '../ui/saved_titles_look.dart';
 import '../ui/title_logo.dart';
 import '../ui/title_standing.dart';
 import '../ui/trailer.dart';
@@ -223,7 +224,7 @@ class _DetailPageState extends State<DetailPage> {
     }
     return ListenableBuilder(
       listenable: Listenable.merge(
-        [DownloadStore.instance, MyList.instance, WatchHistoryStore.instance]),
+        [DownloadStore.instance, MyList.instance, Favourites.instance, WatchHistoryStore.instance]),
       builder: (context, _) => CustomScrollView(slivers: [
         if (picture) ...[
           SliverToBoxAdapter(child: _hero()),
@@ -245,8 +246,8 @@ class _DetailPageState extends State<DetailPage> {
               const SizedBox(height: 12),
               SizedBox(width: double.infinity, child: _playButton()),
               const SizedBox(height: 4),
-              Row(children: [
-                for (final (icon, label, onTap) in _actions()) _action(icon, label, onTap),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (icon, label, onTap) in _actions(short: true)) _action(icon, label, onTap),
               ]),
               if (TitleStanding.hasAny(_c)) TitleStanding(_c),
               if (_c.genres.isNotEmpty)
@@ -400,20 +401,18 @@ class _DetailPageState extends State<DetailPage> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(spacing: 2, children: [
           SizedBox.square(dimension: 24, child: Center(child: icon)),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, height: 1.2, color: AppColors.textMuted)),
         ]),
       ),
     ),
   );
 
-  List<(Widget, String, VoidCallback?)> _actions() {
+  List<(Widget, String, VoidCallback?)> _actions({bool short = false}) {
     final s = S.current;
     final e = _c.selected;
     final id = _c.isSeries ? e?.id : _c.movie?.id;
     final item = id == null ? null : DownloadStore.instance.byId(id);
-    final entry = _c.listEntry;
-    final listed = entry != null && MyList.instance.contains(entry);
     void start() => _c.isSeries ? (e == null ? null : _c.downloadEpisode(e, _c.selectedSeason)) : _c.downloadMovie();
     return [
       (
@@ -427,11 +426,8 @@ class _DetailPageState extends State<DetailPage> {
         },
         id == null ? null : () => item == null ? start() : _downloadSheet(item),
       ),
-      (
-        Icon(listed ? Icons.check : Icons.add),
-        listed ? s.inMyList : s.myList,
-        entry == null ? null : () => toggleMyList(context, entry),
-      ),
+      for (final list in [MyList.instance, Favourites.instance])
+        _saveAction(list, _c.listEntry, short: short),
       if (_c.trailerUrl case final url?)
         (const Icon(Icons.smart_display_outlined), s.trailer, () => _openTrailer(url)),
       (
@@ -441,6 +437,18 @@ class _DetailPageState extends State<DetailPage> {
       ),
       (const Icon(Icons.share, size: 20), s.share, _share),
     ];
+  }
+
+  (Widget, String, VoidCallback?) _saveAction(
+      SavedTitles list, MediaItem? title, {required bool short}) {
+    final saved = title != null && list.contains(title);
+    final label = list.label(saved: saved);
+    final shown = short ? list.shortLabel(saved: saved) : label;
+    return (
+      Icon(list.icon(saved: saved), semanticLabel: shown == label ? null : label),
+      shown,
+      title == null ? null : () => toggleSaved(context, list, title),
+    );
   }
 
   Future<void> _watchTogether(String id) async {

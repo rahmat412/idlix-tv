@@ -8,6 +8,7 @@ import '../features/home_feed.dart';
 import '../features/site_home.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
+import '../ui/saved_titles_look.dart';
 import 'account_page.dart';
 import 'card_row.dart';
 import 'hero_pager.dart';
@@ -52,12 +53,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_feed, WatchHistoryStore.instance, MyList.instance]),
+    listenable: Listenable.merge(
+      [_feed, WatchHistoryStore.instance, MyList.instance, Favourites.instance]),
     builder: (context, _) {
       final s = S.current;
       final history = WatchHistoryStore.instance.unfinished;
-      final myList = MyList.instance.value;
-      final nothingSaved = history.isEmpty && myList.isEmpty;
+      final lists = [
+        for (final list in [MyList.instance, Favourites.instance]) if (list.value.isNotEmpty) list,
+      ];
+      final nothingSaved = history.isEmpty && lists.isEmpty;
       final waiting = _feed.isEmpty && _feed.loading;
       final banner = _feed.banner;
       final margin = homeMargin(context);
@@ -71,6 +75,7 @@ class _HomePageState extends State<HomePage> {
           _feed.load(),
           WatchHistorySync.instance.refresh(force: true),
           MyList.instance.refresh(force: true),
+          Favourites.instance.refresh(force: true),
         ]),
         child: _feed.isEmpty && !_feed.loading && nothingSaved
             ? Column(children: [
@@ -93,7 +98,7 @@ class _HomePageState extends State<HomePage> {
                         width * 9 / 16 + 2 + MediaQuery.textScalerOf(context).scale(38),
                     builder: (i, width) => HistoryCard(history[i], width: width)),
                 ],
-                if (myList.isNotEmpty) PosterRow(s.myList, myList, margin: margin),
+                for (final list in lists) PosterRow(list.title, list.value, margin: margin),
                 if (waiting)
                   for (final row in _feed.expected)
                     PosterRow(row.title, null, ranked: row.ranked, margin: margin)

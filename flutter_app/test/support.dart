@@ -33,14 +33,23 @@ Future<void> resetStores() async {
   RecentSearches.instance.load();
 }
 
-/// Signs in to an account whose list is [api].
-void useMyList(FakeMyListApi api) {
-  final list = MyList.instance = MyList(api: api)..start();
+/// Signs in to an account whose lists are [api] and [favourites].
+void useMyList(FakeMyListApi api, {FakeMyListApi? favourites}) {
+  final lists = [
+    MyList.instance = MyList(api: api),
+    Favourites.instance = Favourites(api: favourites ?? FakeMyListApi()),
+  ];
+  for (final list in lists) {
+    list.start();
+  }
   AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'u', username: 'u'));
   addTearDown(() {
     AuthSessionStore.instance.setGuest();
-    list.dispose();
+    for (final list in lists) {
+      list.dispose();
+    }
     MyList.instance = MyList();
+    Favourites.instance = Favourites();
   });
 }
 

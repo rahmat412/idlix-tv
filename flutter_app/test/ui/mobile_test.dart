@@ -246,13 +246,18 @@ void main() {
     });
   }
 
-  testWidgets('home shows My List even offline', (t) async {
-    useMyList(FakeMyListApi()..titles = titles('Saved', 2));
+  testWidgets('home shows My List and Favourites even offline', (t) async {
+    useMyList(FakeMyListApi()..titles = titles('Saved', 2),
+      favourites: FakeMyListApi()..titles = titles('Loved', 2));
     await _pump(t, HomePage(onOpenDownloads: () {}, feed: _feed(fail: true)));
     await t.pump(const Duration(seconds: 2));
     expect(find.text(S.current.myList), findsOneWidget);
     expect(find.text('Saved 1'), findsOneWidget);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(t.getTopLeft(find.text(S.current.favourites)).dy,
+      greaterThan(t.getTopLeft(find.text(S.current.myList)).dy));
+    expect(find.text('Loved 1'), findsOneWidget);
+    await t.scrollUntilVisible(find.byIcon(Icons.refresh), 200,
+      scrollable: find.byType(Scrollable).first);
   });
 
   for (final scale in [1.0, 1.6]) {
@@ -396,6 +401,31 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text(S.current.inMyList), findsOneWidget);
     expect(find.text(S.current.myListNotChanged(null)), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Favourite button has its own list and says when that is full', (t) async {
+    final api = FakeMyListApi(), favourites = FakeMyListApi();
+    useMyList(api, favourites: favourites);
+    await _pump(t, DetailPage(
+      const DetailArgs(contentType: 'movie', slug: 'film'),
+      controller: DetailController(
+        const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
+    await t.tap(find.text(S.current.favourite));
+    await t.pump();
+    expect(favourites.sent, ['+f']);
+    expect(api.sent, isEmpty);
+    expect(find.bySemanticsLabel(RegExp(S.current.inFavourites)), findsOneWidget);
+    await t.tap(find.text(S.current.favourite));
+    await t.pump();
+    expect(favourites.sent, ['+f', '-f']);
+    favourites.limit = 0;
+    await t.tap(find.text(S.current.favourite));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.favorite), findsNothing);
+    expect(find.text(S.current.favouritesNotChanged(0)), findsOneWidget);
+    expect(find.text(S.current.myList), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

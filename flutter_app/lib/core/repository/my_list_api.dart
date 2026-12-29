@@ -11,15 +11,18 @@ class ListFullException implements Exception {
   final int limit;
 }
 
-/// The signed-in account's list on the server, its "watchlist".
+/// One of the signed-in account's lists on the server: its "watchlist" or its favourites.
 class MyListApi {
-  const MyListApi();
+  const MyListApi() : _favourites = false;
+  const MyListApi.favourites() : _favourites = true;
 
+  final bool _favourites;
   static const _pageSize = 24, _maxPages = 50;
   ApiClient get _api => ApiClient.instance;
 
   Future<List<MediaItem>> list(String username) async {
-    final path = '/api/users/${Uri.encodeComponent(username.toLowerCase())}/watchlist';
+    final path = '/api/users/${Uri.encodeComponent(username.toLowerCase())}'
+        '/${_favourites ? 'favourites' : 'watchlist'}';
     final items = <MediaItem>[];
     var pages = 1;
     for (var page = 1; page <= pages; page++) {
@@ -35,10 +38,11 @@ class MyListApi {
 
   /// True when the server took other titles off the list to make room.
   Future<bool> save(MediaItem title, {required bool saved}) async {
-    final uri = _api.url('/api/watchlist');
-    final body = title.isSeries
-        ? {'contentType': 'tv_series', 'tvSeriesId': title.id}
-        : {'contentType': 'movie', 'movieId': title.id};
+    final uri = _api.url(_favourites ? '/api/watchlist/favourite' : '/api/watchlist');
+    final body = {
+      if (!_favourites) 'contentType': title.isSeries ? 'tv_series' : 'movie',
+      title.isSeries ? 'tvSeriesId' : 'movieId': title.id,
+    };
     final r = await (saved ? _api.post(uri, body) : _api.delete(uri, body));
     if (r.ok) return r.body.isNotBlank && r.json['evicted'] != null;
     if (!saved && r.status == 404) return false;

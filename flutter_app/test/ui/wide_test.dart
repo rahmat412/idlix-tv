@@ -204,8 +204,8 @@ void main() {
     });
 
     testWidgets('plays, opens and saves its own title', (t) async {
-      final api = FakeMyListApi();
-      useMyList(api);
+      final api = FakeMyListApi(), favourites = FakeMyListApi();
+      useMyList(api, favourites: favourites);
       await _pump(t, const Size(1200, 700), page());
       final mouse = await _mouse(t);
       Future<void> point() async {
@@ -219,6 +219,10 @@ void main() {
       await t.pumpAndSettle();
       expect(api.sent, ['+Film3']);
       expect(find.byIcon(Icons.check), findsOneWidget);
+      await t.tap(find.byTooltip(S.current.favourite));
+      await t.pumpAndSettle();
+      expect(favourites.sent, ['+Film3']);
+      expect(find.byTooltip(S.current.inFavourites), findsOneWidget);
       expect(opened, isEmpty);
       for (final (target, plays) in [
         (find.text(S.current.play), true), (story(3), false),

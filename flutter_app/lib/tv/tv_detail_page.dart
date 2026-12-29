@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
+import '../core/repository/my_list.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/util/text.dart';
 import '../features/site_home.dart';
@@ -156,8 +157,10 @@ class _TvDetailPageState extends State<TvDetailPage> {
                   label: _c.playLabel,
                   icon: Icons.play_arrow, style: TvButtonStyle.primary,
                   autofocus: true, onPressed: _play),
-              if (entry != null)
-                TvMyListButton(entry, autofocus: !canPlay),
+              if (entry != null) ...[
+                TvSaveButton(MyList.instance, entry, autofocus: !canPlay),
+                TvSaveButton(Favourites.instance, entry),
+              ],
               if (_c.trailerUrl case final url?)
                 TvButton(
                   label: s.trailer, icon: Icons.smart_display_outlined,
