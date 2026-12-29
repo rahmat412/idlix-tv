@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/spotlight.dart';
 import '../ui/app_colors.dart';
+import '../ui/spotlight_facts.dart';
 import '../ui/title_logo.dart';
 
 const _change = Duration(milliseconds: 250);
@@ -103,31 +104,11 @@ class _Words extends StatelessWidget {
         spacing: 8,
         children: [
           TitleLogo(shown.title, shown.logoUrl, width: 320, height: 84, fontSize: 28),
-          if (shown.rating != null || shown.quality != null || _words.isNotEmpty) _line(),
+          SpotlightFacts(shown),
           if (shown.overview case final overview?)
             Text(overview, maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted)),
         ])));
-
-  String get _words => [?shown.note, ...shown.facts].join(' • ');
-
-  Widget _line() => Row(spacing: 10, children: [
-    if (shown.rating case final rating?) ...[
-      const Icon(Icons.star, size: 15, color: AppColors.gold),
-      Text('$rating / 10', style: const TextStyle(fontSize: 12)),
-    ],
-    if (shown.quality case final quality?)
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: AppColors.red, borderRadius: BorderRadius.circular(3)),
-        child: Text(quality,
-          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
-    Flexible(
-      child: Text(_words,
-        maxLines: 1, overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
-  ]);
 }
 
 /// Keeps the old picture until the new one can be shown.

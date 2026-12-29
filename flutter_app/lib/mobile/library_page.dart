@@ -8,6 +8,7 @@ import '../downloads/download_store.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import 'card_row.dart';
 import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'home_page.dart';
@@ -78,8 +79,7 @@ class _LibraryPageState extends State<LibraryPage> {
                   tooltip: s.clearAll,
                   onPressed: () => _confirmClear(tab),
                   icon: const Icon(Icons.delete_outline)),
-              const AccountButton(),
-              const SettingsButton(),
+              if (!isWide(context)) ...const [AccountButton(), SettingsButton()],
             ])),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

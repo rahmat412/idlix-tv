@@ -186,8 +186,7 @@ class _HeroPagerState extends State<HeroPager> {
     builder: (_, _, _) => builder(MyList.instance.contains(m)));
 
   Widget _play(MediaItem m) => FilledButton.icon(
-    onPressed: () => openDetail(context,
-      DetailArgs(contentType: m.isSeries ? 'series' : 'movie', slug: m.slug, autoPlay: true)),
+    onPressed: () => openDetail(context, DetailArgs.media(m, autoPlay: true)),
     icon: const Icon(Icons.play_arrow), label: Text(S.current.play));
 
   Widget _iconAction(IconData icon, String label, VoidCallback onTap) => InkWell(

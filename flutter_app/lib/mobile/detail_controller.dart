@@ -27,8 +27,8 @@ class DetailArgs {
     this.episode,
   });
 
-  factory DetailArgs.media(MediaItem m) => DetailArgs(
-    contentType: m.isSeries ? 'series' : 'movie', slug: m.slug,
+  factory DetailArgs.media(MediaItem m, {bool autoPlay = false}) => DetailArgs(
+    contentType: m.isSeries ? 'series' : 'movie', slug: m.slug, autoPlay: autoPlay,
     contentId: m.episode == null ? null : m.id, season: m.season, episode: m.episode);
 
   factory DetailArgs.history(WatchHistoryItem i) => DetailArgs(
