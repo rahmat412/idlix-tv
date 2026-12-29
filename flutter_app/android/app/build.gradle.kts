@@ -34,15 +34,15 @@ android {
         create("mobile") {
             dimension = "device"
             applicationId = "com.idlix.mobile"
-            versionCode = 26
-            versionName = "1.0.25"
+            versionCode = 27
+            versionName = "1.0.26"
             resValue("string", "app_name", "IDLIX")
         }
         create("tv") {
             dimension = "device"
             applicationId = "com.idlix.tv"
-            versionCode = 30
-            versionName = "1.0.29"
+            versionCode = 31
+            versionName = "1.0.30"
             resValue("string", "app_name", "IDLIX TV")
         }
     }
