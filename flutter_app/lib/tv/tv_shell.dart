@@ -16,11 +16,12 @@ import 'tv_history_page.dart';
 import 'tv_media.dart';
 import 'tv_search_page.dart';
 import 'tv_settings_page.dart';
+import 'tv_watch_parties_page.dart';
 import 'tv_widgets.dart';
 
 enum TvTab {
   home(Icons.home), search(Icons.search), history(Icons.history), movies(Icons.movie),
-  series(Icons.tv), account(Icons.person), settings(Icons.settings);
+  series(Icons.tv), party(Icons.groups), account(Icons.person), settings(Icons.settings);
 
   const TvTab(this.icon);
   final IconData icon;
@@ -31,6 +32,7 @@ enum TvTab {
     history => S.current.continueWatching,
     movies => S.current.movies,
     series => S.current.series,
+    party => S.current.watchParty,
     account => S.current.account,
     settings => S.current.settings,
   };
@@ -107,6 +109,7 @@ class _TvShellState extends State<TvShell> {
     TvTab.history => TvHistoryPage(onExplore: () => _select(TvTab.home)),
     TvTab.movies => TvFeedPage(tvMovieRows()),
     TvTab.series => TvFeedPage(tvSeriesRows()),
+    TvTab.party => const TvWatchPartiesPage(),
     TvTab.account => const TvAccountPage(),
     TvTab.settings => TvSettingsPage(onOpenAccount: () => _select(TvTab.account)),
   };

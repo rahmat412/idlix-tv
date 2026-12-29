@@ -170,14 +170,14 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
   bool get _usable => _engine.isReady && !_locked;
 
   void togglePlay() {
-    if (!_usable) return;
+    if (!_usable || _engine.guided) return;
     _flash(icon: _engine.isPlaying ? Icons.pause : Icons.play_arrow);
     _engine.togglePlay();
     _showControls();
   }
 
   void seek(int seconds) {
-    if (!_usable) return;
+    if (!_usable || _engine.guided) return;
     _seekStep(seconds);
     _showControls();
   }
@@ -239,6 +239,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
   void _onDoubleTap(Size size) {
     if (_locked) return _showControls();
     if (_zoom > 1) return setState(() => _zoom = 1);
+    if (_engine.guided) return _showControls();
     final step = _settings.doubleTapIntervalSec;
     final third = _doubleTapAt.dx / size.width;
     if (third < 1 / 3) {
@@ -253,7 +254,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
 
   /// Holding a side seeks faster and faster.
   void _onLongPress(LongPressStartDetails d, Size size) {
-    if (_locked || !_engine.isReady) return;
+    if (!_usable || _engine.guided) return;
     final third = d.localPosition.dx / size.width;
     if (third >= 1 / 3 && third <= 2 / 3) return;
     final sign = third < 1 / 3 ? -1 : 1;
@@ -301,7 +302,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
     if (_drag == null) {
       if (_panned.distance < 14) return;
       // Vertical swipes scroll the page if there is any.
-      if (!horizontal && !widget.fillsWindow) return;
+      if (horizontal ? _engine.guided : !widget.fillsWindow) return;
       _beginDrag(horizontal
           ? _DragKind.scrub
           : _downAt.dx < size.width / 2
@@ -625,7 +626,9 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
     _volumeIcon, _engine.muted ? S.current.unmute : S.current.mute,
     () => _engine.setMuted(!_engine.muted));
 
-  bool get _isEpisode => _session.target?.isEpisode ?? false;
+  /// Everyone in a room watches the same episode.
+  bool get _isEpisode => !_engine.together && (_session.target?.isEpisode ?? false);
+  bool get _offersEpisodes => !_engine.together && _session.episodes.available;
   bool get _offersPip => _native.supportsPip && _settings.pipButtonEnabled;
 
   Widget _button((IconData, String, VoidCallback?) c, {double size = 24, double? box}) =>
@@ -634,7 +637,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
   List<Widget> _topActions({double size = 24}) => [
     if (_offersPip && widget.fillsWindow)
       _icon(Icons.picture_in_picture_alt, S.current.pictureInPicture, _native.enterPip, size: size),
-    _icon(Icons.connected_tv, S.current.sendToTv,
+    if (!_engine.together) _icon(Icons.connected_tv, S.current.sendToTv,
       TvSender.canSend(_session.stream?.hlsMasterUrl)
           ? () => _open(() => showSendToTv(
               context, _engine, title: _session.target?.title ?? widget.title))
@@ -681,7 +684,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
       final shown = (_scrubMs ?? position).clamp(0, duration);
       return Row(spacing: 12, children: [
         Expanded(
-          child: PlayerTimeline(_engine,
+          child: IgnorePointer(ignoring: _engine.guided, child: PlayerTimeline(_engine,
             shownMs: shown,
             onDrag: (ms) {
               _hide?.cancel();
@@ -691,12 +694,14 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
               _engine.seekTo(ms);
               setState(() => _scrubMs = null);
               _scheduleHide();
-            })),
+            }))),
         Tooltip(
           message: S.current.jumpToTime,
           child: InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: () => _open(() => showJumpToTime(context, _engine)),
+            onTap: _engine.guided
+                ? null
+                : () => _open(() => showJumpToTime(context, _engine)),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               child: Text(formatClock(duration - shown),
@@ -725,13 +730,15 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
         child: Column(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
           _progress(),
           Row(children: [
-            button(_playPause), button(_rewind), button(_forward),
+            if (!_engine.guided) ...[button(_playPause), button(_rewind), button(_forward)],
             _volume(button(_mute), roomy),
             Expanded(child: width >= 900 ? _nowPlaying() : const SizedBox.shrink()),
             if (_isEpisode && roomy) button(_previous),
             if (_isEpisode) button(_next),
-            if (_session.episodes.available) button(_episodes),
-            button(_subtitles), button(_speed), button(_size),
+            if (_offersEpisodes) button(_episodes),
+            button(_subtitles),
+            if (!_engine.together) button(_speed),
+            button(_size),
           ]),
         ])),
     ]);
@@ -798,9 +805,11 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
                 fit: BoxFit.scaleDown,
                 child: Row(mainAxisSize: MainAxisSize.min, spacing: all ? 56 : 16, children: [
                   if (_isEpisode && !all) _button(_previous, size: 30),
-                  _button(_rewind, size: all ? 44 : 34),
-                  _button(_playPause, size: all ? 72 : 54),
-                  _button(_forward, size: all ? 44 : 34),
+                  if (!_engine.guided) ...[
+                    _button(_rewind, size: all ? 44 : 34),
+                    _button(_playPause, size: all ? 72 : 54),
+                    _button(_forward, size: all ? 44 : 34),
+                  ],
                   if (_isEpisode && !all) _button(_next, size: 30),
                 ])))),
           Padding(
@@ -815,7 +824,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
   Widget _small() => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Row(children: [
-      TextButton(
+      if (!_engine.together) TextButton(
         style: TextButton.styleFrom(
           foregroundColor: Colors.white,
           minimumSize: const Size(44, 36),
@@ -846,14 +855,14 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-              named(_speed, '${S.current.speed} (${PlaybackSpeed.format(_engine.speed)})'),
+              if (!_engine.together) named(_speed, '${S.current.speed} (${PlaybackSpeed.format(_engine.speed)})'),
               named((Icons.lock_open, S.current.lock, () {
                 _locked = true;
                 _showControls();
               })),
-              if (_session.episodes.available) named(_episodes),
+              if (_offersEpisodes) named(_episodes),
               named(_subtitles),
-              if (_session.next != null) named(_next),
+              if (!_engine.together && _session.next != null) named(_next),
             ]))),
         _button(_mute),
         _button(_size),

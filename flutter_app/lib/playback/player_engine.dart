@@ -21,9 +21,9 @@ import 'volume_boost.dart';
 /// [notifyListeners]; the clock has its own notifier so that a tick only
 /// rebuilds what shows the time.
 class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
-  PlayerEngine(this.session, {this.isTv = false}) {
+  PlayerEngine(this.session, {this.isTv = false, this.together = false}) {
     // The TV app has no background playback and starts every title at 1x.
-    speed = isTv ? PlaybackSpeed.normal : _settings.playbackSpeed;
+    speed = isTv || together ? PlaybackSpeed.normal : _settings.playbackSpeed;
     WidgetsBinding.instance.addObserver(this);
     session.addListener(_sync);
     _mediaSub = _native.mediaActions.listen(_onMediaAction);
@@ -33,6 +33,19 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   final PlaybackSession session;
   final bool isTv;
+
+  /// Others watch the same at the same time.
+  final bool together;
+
+  /// Someone else decides what plays and where.
+  bool get guided => _guided;
+  bool _guided = false;
+  set guided(bool value) {
+    if (value == _guided) return;
+    _guided = value;
+    notifyListeners();
+  }
+
   final _settings = PlayerSettingsStore.instance;
   final _native = NativeBridge.instance;
   late final StreamSubscription<(MediaAction, int)> _mediaSub;
@@ -96,7 +109,8 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
 
   bool get showNextCard {
     final left = durationMs - position.value;
-    return session.next != null &&
+    return !together &&
+        session.next != null &&
         !session.nextDismissed &&
         durationMs > 60000 &&
         left <= _nextCardMs;
@@ -301,7 +315,9 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     if (settled && v.isCompleted && !_ended) {
       _ended = true;
       saveProgress();
-      if (session.next != null && !session.nextDismissed) unawaited(session.playNext());
+      if (!together && session.next != null && !session.nextDismissed) {
+        unawaited(session.playNext());
+      }
     }
   }
 
@@ -431,19 +447,19 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       positionMs: position.value,
       durationMs: durationMs,
       speed: speed,
-      hasNext: session.next != null,
+      hasNext: !together && session.next != null,
     ));
   }
 
   void _onMediaAction((MediaAction, int) event) {
-    if (session.isIdle) return;
+    if (session.isIdle || guided) return;
     switch (event.$1) {
       case MediaAction.play:
         unawaited(play());
       case MediaAction.pause:
         unawaited(pause());
       case MediaAction.next:
-        unawaited(session.playNext());
+        if (!together) unawaited(session.playNext());
       case MediaAction.previous:
         unawaited(seekTo(0));
       case MediaAction.seek:

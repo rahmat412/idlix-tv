@@ -17,6 +17,7 @@ import 'library_page.dart';
 import 'notifications_page.dart';
 import 'player_sheets.dart';
 import 'search_page.dart';
+import 'watch_parties_page.dart';
 
 /// Navigation at the bottom, or at the side of a wide window. Tabs are built on first visit and then kept alive.
 class MobileShell extends StatefulWidget {
@@ -160,7 +161,9 @@ class _MobileShellState extends State<MobileShell> {
       child: Image.asset('assets/logo.png', width: 60, semanticLabel: S.current.appName)),
     trailing: const Padding(
       padding: EdgeInsets.only(bottom: 12),
-      child: Column(children: [NotificationsButton(), AccountButton(), SettingsButton()])),
+      child: Column(children: [
+        WatchPartiesButton(), NotificationsButton(), AccountButton(), SettingsButton(),
+      ])),
     selectedIndex: _index,
     onDestinationSelected: _select,
     destinations: [
