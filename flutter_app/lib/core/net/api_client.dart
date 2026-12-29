@@ -265,6 +265,20 @@ class ApiClient {
     }
   }
 
+  Future<WebSocket> openSocket(String path, {required String protocol}) {
+    final page = url(path);
+    return WebSocket.connect(
+      '${page.replace(scheme: page.scheme == 'https' ? 'wss' : 'ws')}',
+      protocols: [protocol],
+      headers: {
+        HttpHeaders.userAgentHeader: userAgent,
+        'Origin': page.origin,
+        HttpHeaders.cookieHeader: ?cookieJar.headerFor(page),
+      },
+      customClient: http,
+    ).timeout(const Duration(seconds: 20));
+  }
+
   /// Opens a cookie-less streaming GET, used for CDN media, zips and APKs.
   Future<HttpClientResponse> openStream(
     Uri uri, {

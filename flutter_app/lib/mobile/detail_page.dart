@@ -30,6 +30,7 @@ import 'media_widgets.dart';
 import 'player_sheets.dart';
 import 'player_view.dart';
 import 'position_editor_layer.dart';
+import 'watch_parties_page.dart';
 
 class DetailPage extends StatefulWidget {
   const DetailPage(this.args, {super.key, this.controller});
@@ -433,8 +434,19 @@ class _DetailPageState extends State<DetailPage> {
       ),
       if (_c.trailerUrl case final url?)
         (const Icon(Icons.smart_display_outlined), s.trailer, () => _openTrailer(url)),
+      (
+        const Icon(Icons.groups),
+        s.watchParty,
+        id == null ? null : () => _watchTogether(id),
+      ),
       (const Icon(Icons.share, size: 20), s.share, _share),
     ];
+  }
+
+  Future<void> _watchTogether(String id) async {
+    unawaited(_engine.pause());
+    await openWatchParty(
+      context, contentType: _c.isSeries ? 'episode' : 'movie', contentId: id);
   }
 
   Future<void> _openTrailer(String url) async {

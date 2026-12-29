@@ -69,6 +69,98 @@ class S {
     return passed.inDays < 30 ? count(passed.inDays, 'day', 'hari') : date(time.toLocal());
   }
 
+  String get watchParty => _t('Watch Party', 'Nonton Bareng');
+  String get watchTogether => _t('Watch together', 'Nonton bareng');
+  String get refreshRooms => _t('Refresh', 'Muat ulang');
+  String subtitlesOnOff(bool on) => _t(
+      'Subtitles: ${on ? 'on' : 'off'}', 'Subtitle: ${on ? 'aktif' : 'mati'}');
+  String get liveNow => _t('Live now', 'Sedang berlangsung');
+  String get startingSoon => _t('Starting soon', 'Segera dimulai');
+  String get yourRoom => _t('Your room', 'Ruang Anda');
+  String hostedBy(String name) => _t('Hosted by $name', 'Dibuka oleh $name');
+  String get youHost => _t('You are the host', 'Anda tuan rumahnya');
+  String watchingOf(int people, int capacity) =>
+      _t('$people of $capacity watching', '$people dari $capacity menonton');
+  String get publicRoom => _t('Public', 'Publik');
+  String get privateRoom => _t('Private', 'Privat');
+  String get publicRoomDesc =>
+      _t('Listed for everyone to join.', 'Terlihat dan bisa diikuti semua orang.');
+  String get privateRoomDesc => _t(
+      'Not listed. Anyone with the link can join.',
+      'Tidak terlihat. Siapa pun yang punya tautan bisa bergabung.');
+  String get openRoom => _t('Open room', 'Buka ruang');
+  String get roomNotOpened => _t('The room could not be opened.', 'Ruang tidak bisa dibuka.');
+  String get openRoomFirst => _t(
+      'You already have a room open. End it before opening another one.',
+      'Anda masih punya ruang yang terbuka. Akhiri dulu sebelum membuka yang baru.');
+  String get roomFull => _t('This room is full.', 'Ruang ini penuh.');
+  String get noRooms => _t('No rooms are open right now.', 'Belum ada ruang yang terbuka.');
+  String get roomsNotLoaded => _t('Rooms could not be loaded.', 'Ruang tidak bisa dimuat.');
+  String get joinWithLink => _t('Join with a link', 'Gabung lewat tautan');
+  String get roomLinkHint => _t('Paste the link to a room', 'Tempel tautan ruang');
+  String get roomLinkInvalid =>
+      _t('This is not a link to a room.', 'Ini bukan tautan ruang.');
+  String get join => _t('Join', 'Gabung');
+  String get joiningRoom => _t('Joining the room…', 'Bergabung ke ruang…');
+  String get roomNotJoined => _t(
+      'The room could not be joined. It may be full or over.',
+      'Tidak bisa bergabung. Ruang mungkin penuh atau sudah berakhir.');
+  String get reconnecting => _t('Reconnecting…', 'Menyambungkan kembali…');
+  String get waitingForHost =>
+      _t('Waiting for the host to start', 'Menunggu tuan rumah memulai');
+  String get hostAway => _t('The host is away', 'Tuan rumah sedang pergi');
+  String get hostControls => _t(
+      'The host decides when to play, pause and skip.',
+      'Tuan rumah yang mengatur putar, jeda, dan lompat.');
+  String get othersFollow => _t(
+      'Everyone follows when you play, pause or skip.',
+      'Semua ikut saat Anda memutar, menjeda, atau melompat.');
+  String get chat => _t('Chat', 'Obrolan');
+  String get hideChat => _t('Hide chat', 'Sembunyikan obrolan');
+  String get showChat => _t('Show chat', 'Tampilkan obrolan');
+  String peopleIn(int count) => _t('People ($count)', 'Orang ($count)');
+  String morePeople(int count) => _t('and $count more', 'dan $count lainnya');
+  String get chatHint => _t('Message the room', 'Tulis pesan ke ruang');
+  String get noMessages => _t('No messages yet', 'Belum ada pesan');
+  String get send => _t('Send', 'Kirim');
+  String get messageNotSent =>
+      _t('Not sent. Tap to try again.', 'Tidak terkirim. Ketuk untuk mencoba lagi.');
+  String get hostLabel => _t('Host', 'Tuan rumah');
+  String chatOnOff(bool on) =>
+      _t('Chat: ${on ? 'on' : 'off'}', 'Obrolan: ${on ? 'aktif' : 'mati'}');
+  String get roomEnded => _t('This watch party is over', 'Nonton bareng sudah berakhir');
+  String get inviteOthers => _t('Invite', 'Undang');
+  String get linkCopied => _t('Link copied', 'Tautan disalin');
+  String partyInvite(String title, String link) =>
+      _t('Watch $title with me on IDLIX: $link', 'Nonton $title bareng saya di IDLIX: $link');
+  String get leaveRoom => _t('Leave', 'Keluar');
+  String get leaveRoomTitle => _t('Leave your room?', 'Keluar dari ruang Anda?');
+  String get leaveRoomMessage => _t(
+      'It stays open for 10 minutes so that you can come back. Ending it stops it for everyone.',
+      'Ruang tetap terbuka 10 menit agar Anda bisa kembali. Jika diakhiri, semua orang berhenti menonton.');
+  String get endRoom => _t('End for everyone', 'Akhiri untuk semua');
+  String get roomNotEnded => _t('The room could not be ended.', 'Ruang tidak bisa diakhiri.');
+  String get signInForParty =>
+      _t('Sign in to watch together.', 'Masuk dulu untuk nonton bareng.');
+  String startsAt(DateTime time) {
+    final clock = [time.hour, time.minute].map((n) => '$n'.padLeft(2, '0')).join(':');
+    return _t('Starts ${date(time)}, $clock', 'Mulai ${date(time)}, $clock');
+  }
+
+  String get notifications => _t('Notifications', 'Notifikasi');
+  String get notification => _t('Notification', 'Notifikasi');
+  String get noNotifications => _t('No notifications yet.', 'Belum ada notifikasi.');
+  String get notificationsNotLoaded =>
+      _t('Notifications could not be loaded.', 'Notifikasi tidak bisa dimuat.');
+  String get unread => _t('Unread', 'Belum dibaca');
+  String get today => _t('Today', 'Hari ini');
+  String get yesterday => _t('Yesterday', 'Kemarin');
+  String get thisWeek => _t('This week', 'Minggu ini');
+  String get earlier => _t('Earlier', 'Sebelumnya');
+  String repliedToYou(String a1) => _t('$a1 replied to you', '$a1 membalas Anda');
+  String mentionedYou(String a1) => _t('$a1 mentioned you', '$a1 menyebut Anda');
+  String likedYours(String a1) => _t('$a1 liked your comment', '$a1 menyukai komentar Anda');
+
   String get comments => _t('Comments', 'Komentar');
   String get reviews => _t('Reviews', 'Ulasan');
   String get sortBest => _t('Best', 'Terbaik');

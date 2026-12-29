@@ -198,8 +198,9 @@ class PlaybackSession extends ChangeNotifier {
   }
 
   /// With [samePlace] it goes on where this device stopped, without asking the
-  /// account.
-  Future<void> play(PlaybackTarget t, {bool samePlace = false}) async {
+  /// account; [fromStart] ignores both.
+  Future<void> play(
+    PlaybackTarget t, {bool samePlace = false, bool fromStart = false}) async {
     _abort();
     final cancel = _cancel = CancelToken();
     final history = WatchHistoryStore.instance;
@@ -214,9 +215,9 @@ class PlaybackSession extends ChangeNotifier {
     _nextPrepared = false;
     subtitle = null;
     subdl._reset();
-    startPositionMs = history.savedPosition(t.contentId);
+    startPositionMs = fromStart ? 0 : history.savedPosition(t.contentId);
     final sync = WatchHistorySync.instance..opened(t.contentId);
-    final resume = samePlace && startPositionMs > 0
+    final resume = fromStart || samePlace && startPositionMs > 0
         ? null
         : sync.resumePosition(t.contentType, t.contentId);
     history.recordStart(

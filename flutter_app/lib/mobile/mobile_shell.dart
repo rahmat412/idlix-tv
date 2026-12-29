@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../core/repository/my_list.dart';
+import '../core/repository/notifications.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/update/update_manager.dart';
 import '../l10n/strings.dart';
@@ -13,8 +14,10 @@ import 'card_row.dart';
 import 'catalog_page.dart';
 import 'home_page.dart';
 import 'library_page.dart';
+import 'notifications_page.dart';
 import 'player_sheets.dart';
 import 'search_page.dart';
+import 'watch_parties_page.dart';
 
 /// Navigation at the bottom, or at the side of a wide window. Tabs are built on first visit and then kept alive.
 class MobileShell extends StatefulWidget {
@@ -53,7 +56,10 @@ class _MobileShellState extends State<MobileShell> {
     });
     // Home and the library show the watch history.
     if (i == 0 || i == 4) WatchHistorySync.instance.refresh();
-    if (i == 0) MyList.instance.refresh();
+    if (i == 0) {
+      MyList.instance.refresh();
+      Notifications.instance.refresh();
+    }
   }
 
   Future<void> _promptUpdate() async {
@@ -155,7 +161,9 @@ class _MobileShellState extends State<MobileShell> {
       child: Image.asset('assets/logo.png', width: 60, semanticLabel: S.current.appName)),
     trailing: const Padding(
       padding: EdgeInsets.only(bottom: 12),
-      child: Column(children: [AccountButton(), SettingsButton()])),
+      child: Column(children: [
+        WatchPartiesButton(), NotificationsButton(), AccountButton(), SettingsButton(),
+      ])),
     selectedIndex: _index,
     onDestinationSelected: _select,
     destinations: [

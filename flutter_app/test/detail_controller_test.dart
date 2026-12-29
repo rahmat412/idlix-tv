@@ -35,6 +35,16 @@ void main() {
     expect((c.playLabel, c.season, c.episodes.first.id), ('${s.play} S2E1', 2, 's2e1'));
   });
 
+  test('a link to an episode opens that one, wherever the series was left', () async {
+    watch(1, 2, 40);
+    final c = DetailController(
+      const DetailArgs(contentType: 'series', slug: 'show', season: 2, episode: 1),
+      repository: SeriesRepository());
+    addTearDown(c.dispose);
+    await c.load();
+    expect((c.playLabel, c.season), ('${s.play} S2E1', 2));
+  });
+
   test('an episode that was asked for is offered even when it is finished', () async {
     watch(1, 2, 100);
     expect((await _open(contentId: 's1e2')).playLabel, '${s.play} S1E2');

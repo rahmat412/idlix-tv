@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/auth.dart';
+import '../core/repository/notifications.dart';
 import '../core/util/text.dart';
 import '../features/account_controller.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
+import 'tv_notifications_page.dart';
 import 'tv_widgets.dart';
 
 class TvAccountPage extends StatefulWidget {
@@ -108,6 +110,13 @@ class _TvAccountPageState extends State<TvAccountPage> {
             (user.isSubscriberOrPremium ? s.accountTierPremium : s.accountTierFree),
         style: const TextStyle(fontSize: 13, color: AppColors.green)),
       Wrap(spacing: 12, runSpacing: 10, children: [
+        ValueListenableBuilder(
+          valueListenable: Notifications.instance,
+          builder: (context, unread, _) => TvButton(
+            label: unread > 0 ? '${s.notifications} ($unread)' : s.notifications,
+            icon: Icons.notifications,
+            onPressed: () => Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute<void>(builder: (_) => const TvNotificationsPage())))),
         TvButton(
           label: s.accountRefreshBtn, icon: Icons.refresh,
           onPressed: _c.refreshing ? null : _c.refresh),

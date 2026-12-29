@@ -12,7 +12,9 @@ import 'account_page.dart';
 import 'card_row.dart';
 import 'hero_pager.dart';
 import 'media_widgets.dart';
+import 'notifications_page.dart';
 import 'settings_page.dart';
+import 'watch_parties_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.onOpenDownloads, this.feed});
@@ -124,6 +126,8 @@ class HomeHeader extends StatelessWidget {
     child: Row(children: [
       Image.asset('assets/logo.png', height: 28, semanticLabel: S.current.appName),
       const Spacer(),
+      const WatchPartiesButton(),
+      const NotificationsButton(),
       const AccountButton(),
       const SettingsButton(),
     ]),
