@@ -294,21 +294,24 @@ class S {
   String get subtitleOn => _t('Subtitle ON', 'Subtitle AKTIF');
   String get subtitleOff => _t('Subtitle OFF', 'Subtitle NONAKTIF');
   String get settings => _t('Settings', 'Pengaturan');
-  String get resetToDefault => _t('Reset to Default', 'Reset ke Default');
-  String get testing => _t('Testing...', 'Menguji...');
-  String get subdlApiHeader => _t('SubDL API Key (Subtitles)', 'SubDL API Key (Subtitle)');
+  String get test => _t('Test', 'Uji');
+  String get subtitleSearch => _t('Subtitle search (SubDL)', 'Pencarian subtitle (SubDL)');
+  String get builtInKey => _t('Built-in key', 'Key bawaan');
+  String get ownKey => _t('My own key', 'Key sendiri');
+  String get connectionHeader => _t('Connection', 'Koneksi');
+  String get secureDns => _t('Secure DNS', 'DNS aman');
+  String get appHeader => _t('App', 'Aplikasi');
+  String get imageCache => _t('Saved pictures', 'Gambar tersimpan');
+  String get clear => _t('Clear', 'Hapus');
+  String get subtitlesHeader => _t('Subtitles and background', 'Subtitle dan latar');
+  String get adjustPosition => _t('Position', 'Posisi');
   String get subdlApiDesc => _t('Choose built-in Default SubDL or enter your own SubDL API key for third-party subtitle search.', 'Pilih Default SubDL bawaan atau masukkan API Key SubDL milik Anda sendiri untuk pencarian subtitle.');
   String get subdlModeDefault => _t('Default SubDL (Built-in)', 'Default SubDL (Bawaan)');
-  String get subdlModeDefaultDesc => _t('Use the app\'s built-in SubDL API key (hidden for security).', 'Gunakan API key SubDL bawaan aplikasi (disembunyikan).');
   String get subdlModeCustom => _t('Custom API Key', 'API Key Sendiri');
-  String get subdlModeCustomDesc => _t('Enter your own personal SubDL API key.', 'Masukkan API Key SubDL milik Anda sendiri.');
-  String get subdlActiveDefault => _t('Active: Default SubDL (Built-in)', 'Aktif: Default SubDL (Bawaan)');
-  String get subdlActiveCustom => _t('Active: Custom API Key', 'Aktif: API Key Sendiri');
   String get subdlTestConnection => _t('Test SubDL', 'Uji SubDL');
   String get subdlDefaultSavedSuccess => _t('Using built-in Default SubDL!', 'Berhasil menggunakan Default SubDL (Bawaan)!');
   String get apiKeyLabel => _t('API Key', 'API Key');
   String get testKey => _t('Test Key', 'Uji Key');
-  String get saveKey => _t('Save Key', 'Simpan Key');
   String get showApiKey => _t('Show API Key', 'Tampilkan API Key');
   String get hideApiKey => _t('Hide API Key', 'Sembunyikan API Key');
   String get saveAllSettings => _t('Save All Settings', 'Simpan Semua Pengaturan');
@@ -333,7 +336,6 @@ class S {
   String get fullscreen => _t('Fullscreen', 'Layar Penuh');
   String get exitFullscreen => _t('Exit Fullscreen', 'Keluar Layar Penuh');
   String get dohHeader => _t('DNS-over-HTTPS (DoH)', 'DNS-over-HTTPS (DoH)');
-  String get dohDesc => _t('Bypass ISP DNS restrictions and enhance connection reliability.', 'Bypass pemblokiran DNS ISP & percepat loading streaming secara aman.');
   String get dnsGoogle => _t('Google DNS (Recommended)', 'Google DNS (Direkomendasikan)');
   String get dnsGoogleDesc => _t('Most stable & fast across networks', 'Paling stabil & cepat di jaringan Indonesia');
   String get dnsCloudflare => _t('Cloudflare DNS', 'Cloudflare DNS');
@@ -345,11 +347,8 @@ class S {
   String get testDns => _t('Test DNS', 'Uji DNS');
   String get testingDns => _t('Testing DNS...', 'Menguji DNS...');
   String get saveDns => _t('Save DNS', 'Simpan DNS');
-  String get storageCacheHeader => _t('Storage & Cache', 'Penyimpanan & Cache');
-  String get storageCacheDesc => _t('Clear cached posters and thumbnails to free up storage.', 'Hapus cache poster dan gambar untuk mengosongkan ruang penyimpanan.');
   String get clearImageCache => _t('Clear Image Cache', 'Hapus Cache Gambar');
   String get cacheCleared => _t('Cache Cleared', 'Cache Berhasil Dihapus');
-  String get aboutIdlixHeader => _t('About IDLIX Mobile', 'Tentang IDLIX Mobile');
   String get myListNotChangedTitle => _t('My List was not changed', 'Daftar Saya tidak berubah');
   String myListNotChanged(int? limit) => limit == null
       ? historyNotChanged
@@ -432,26 +431,40 @@ class S {
   String get subdlTypeTitleBtn => _t('Type Title Manually', 'Ketik Judul Manual');
   String aboutIdlixVersionFormat(Object a1) => _t('Version $a1\nBuilt with Flutter', 'Versi $a1\nDibuat dengan Flutter');
   String get updateSectionHeader => _t('App Update', 'Pembaruan Aplikasi');
-  String get updateSectionDesc => _t('Check for the latest version and install app updates directly.', 'Periksa versi terbaru dan pasang pembaruan aplikasi secara langsung.');
-  String updateCurrentVersion(Object a1) => _t('Current Version: v$a1', 'Versi Saat Ini: v$a1');
+  String get versionLabel => _t('Version', 'Versi');
   String get updateCheckBtn => _t('Check for Updates', 'Cek Update');
-  String get updateChecking => _t('Checking for updates...', 'Mengecek pembaruan...');
-  String updateUpToDate(Object a1) => _t('You are using the latest version (v$a1)', 'Aplikasi sudah menggunakan versi terbaru (v$a1)');
-  String updateDownloadingProgress(Object a1, int a2) => _t('Downloading update v$a1 ($a2%)', 'Mengunduh pembaruan v$a1 ($a2%)');
-  String updateDownloadingBytes(double a1, double a2) => _t('${a1.toStringAsFixed(1)} MB / ${a2.toStringAsFixed(1)} MB', '${a1.toStringAsFixed(1)} MB / ${a2.toStringAsFixed(1)} MB');
-  String updateReadyStatus(Object a1) => _t('New version v$a1 is downloaded and ready to install.', 'Versi baru v$a1 telah diunduh dan siap dipasang.');
-  String updateInstallBtn(Object a1) => _t('Install Update (v$a1)', 'Pasang Update (v$a1)');
-  String get updateRecheckBtn => _t('Check Again', 'Cek Ulang');
-  String updateDialogTitle(Object a1) => _t('Update Available (v$a1)', 'Pembaruan Tersedia (v$a1)');
-  String updateDialogMessage(Object a1, Object a2, Object a3) => _t('A new version of $a1 (v$a2) has been downloaded and is ready to install. You are currently on v$a3.', 'Versi terbaru $a1 (v$a2) telah selesai diunduh dan siap dipasang. Versi Anda saat ini adalah v$a3.');
-  String get updateDialogInstallNow => _t('Update Now', 'Update Sekarang');
-  String get updateDialogLater => _t('Later', 'Nanti');
-  String get updateErrorNetwork => _t('Failed to check for updates. Please check your internet connection.', 'Gagal memeriksa pembaruan. Periksa koneksi internet Anda.');
-  String updateErrorHttp(int a1) => _t('Update server responded with HTTP $a1.', 'Server update merespon dengan kode HTTP $a1.');
-  String get updateErrorInvalidResponse => _t('Invalid update configuration from server.', 'Konfigurasi pembaruan dari server tidak valid.');
-  String get updateErrorDownloadFailed => _t('Failed to download update APK.', 'Gagal mengunduh file APK pembaruan.');
-  String get updateErrorInvalidApk => _t('Downloaded APK file is corrupted or invalid.', 'File APK yang diunduh rusak atau tidak valid.');
-  String get updateErrorInstallFailed => _t('Could not launch APK installer on this device.', 'Tidak dapat membuka pemasang APK di perangkat ini.');
+  String get updateChecking => _t('Checking…', 'Mengecek…');
+  String get updateUpToDate => _t('This is the latest version.', 'Ini versi terbaru.');
+  String updateAvailable(String version) =>
+      _t('Version $version is available.', 'Versi $version tersedia.');
+  String updateDownloading(int percent) =>
+      _t('Downloading the update… $percent%', 'Mengunduh pembaruan… $percent%');
+  String get updateInstalling =>
+      _t('Follow the steps on the screen.', 'Ikuti langkah di layar.');
+  String updateTitle(String version) =>
+      _t('Update to version $version?', 'Perbarui ke versi $version?');
+  String get updateInfo => _t(
+      'The app downloads it and asks you to install it.',
+      'Aplikasi akan mengunduhnya lalu meminta Anda memasangnya.');
+  String get updateInfoRestart => _t(
+      'The app downloads it, closes, and opens again with the new version.',
+      'Aplikasi akan mengunduhnya, menutup, lalu terbuka lagi dengan versi baru.');
+  String get updateInfoMac => _t(
+      'The app downloads it, opens it in a window and closes. Drag IDLIX onto Applications there and choose Replace.',
+      'Aplikasi akan mengunduhnya, membukanya di sebuah jendela, lalu menutup. Seret IDLIX ke Applications di sana dan pilih Replace.');
+  String get updateInfoPage => _t(
+      'Download it from the release page and sign it as you did before.',
+      'Unduh dari halaman rilis dan tanda tangani seperti sebelumnya.');
+  String get updateNow => _t('Update now', 'Perbarui sekarang');
+  String get hide => _t('Hide', 'Sembunyikan');
+  String get updateLater => _t('Later', 'Nanti');
+  String get downloadPage => _t('Download page', 'Halaman unduhan');
+  String get updateErrorNetwork => _t('Could not check for updates. Check your connection.', 'Gagal memeriksa pembaruan. Periksa koneksi internet Anda.');
+  String updateErrorHttp(int a1) => _t('The update server answered with HTTP $a1.', 'Server pembaruan menjawab dengan HTTP $a1.');
+  String get updateErrorInvalidResponse => _t('The list of updates could not be read.', 'Daftar pembaruan tidak bisa dibaca.');
+  String get updateErrorDownloadFailed => _t('The update could not be downloaded.', 'Pembaruan tidak bisa diunduh.');
+  String get updateErrorInvalidFile => _t('The downloaded update is damaged.', 'Pembaruan yang diunduh rusak.');
+  String get updateErrorInstallFailed => _t('The update could not be installed.', 'Pembaruan tidak bisa dipasang.');
   String get tabWatchHistory => _t('Watch History', 'Riwayat Tontonan');
   String get tabOfflineDownloads => _t('Offline Downloads', 'Unduhan Offline');
   String get downloadAction => _t('Download', 'Unduh');
@@ -564,7 +577,6 @@ class S {
   String get videoInfoAudio => _t('Audio', 'Audio');
   String get videoInfoDuration => _t('Duration', 'Durasi');
   String get playerSettings => _t('Player settings', 'Pengaturan player');
-  String get playerSettingsDesc => _t('Playback, display and behaviour defaults for the player. Safe defaults are on.', 'Default pemutaran, tampilan, dan perilaku player. Default yang aman sudah aktif.');
   String get backgroundPlay => _t('Background play', 'Putar di latar');
   String get backgroundPlayDesc => _t('Audio keeps playing when the app is minimised or the screen turns off', 'Audio tetap berjalan saat aplikasi diminimalkan atau layar mati');
   String get showPipButton => _t('Picture-in-Picture button', 'Tombol Picture-in-Picture');

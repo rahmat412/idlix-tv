@@ -15,8 +15,11 @@ abstract final class AppConfig {
 
   static const String releasesIniUrl = String.fromEnvironment(
     'RELEASES_INI_URL',
-    defaultValue: 'https://cdn.abdilah.id/shared/nonton/releases.ini',
+    defaultValue: '$releasesUrl/download/releases.ini',
   );
+
+  /// The page of the newest release.
+  static const String releasesUrl = 'https://github.com/rahmat412/idlix-tv/releases/latest';
 
   /// Browser-like user agent the CDN expects for playlists and segments.
   static const String cdnUserAgent =

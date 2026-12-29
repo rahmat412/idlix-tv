@@ -10,6 +10,7 @@ import '../features/settings_controller.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/subtitle_overlay.dart';
+import '../ui/update_dialog.dart';
 import 'tv_appearance.dart';
 import 'tv_widgets.dart';
 
@@ -46,17 +47,17 @@ class _TvSettingsPageState extends State<TvSettingsPage> {
     builder: (context, _) {
       final s = S.current;
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.fromLTRB(28, 20, 28, 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s.settings, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           Text(s.settingsDescTv,
             style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           _account(s),
+          const _TvUpdate(),
           _subdl(s),
           _appearance(s),
           _dns(s),
-          if (UpdateManager.instance.isSupported) const _TvUpdate(),
           Row(spacing: 14, children: [
             TvButton(
               label: s.saveAllSettings, icon: Icons.save,
@@ -78,11 +79,9 @@ class _TvSettingsPageState extends State<TvSettingsPage> {
       title: s.accountHeader,
       detail: user == null ? s.accountGuestTitle : s.accountSignedInAs(user.effectiveName),
       icon: Icons.person,
-      children: [
-        TvButton(
-          label: user == null ? s.accountSignInBtn : s.accountManageBtn,
-          onPressed: widget.onOpenAccount),
-      ]));
+      trailing: TvButton(
+        label: user == null ? s.accountSignInBtn : s.accountManageBtn, compact: true,
+        onPressed: widget.onOpenAccount)));
 
   Widget _subdl(S s) => TvPanel(
     title: s.subdlApiHeaderTv, detail: s.subdlApiDesc, icon: Icons.subtitles,
@@ -176,49 +175,32 @@ class _TvSettingsPageState extends State<TvSettingsPage> {
     ]);
 }
 
+Widget tvUpdateButton(String label, VoidCallback onPressed, {required bool primary}) => TvButton(
+  key: ValueKey(label), label: label, compact: true, autofocus: primary,
+  style: primary ? TvButtonStyle.primary : TvButtonStyle.dark, onPressed: onPressed);
+
 class _TvUpdate extends StatelessWidget {
   const _TvUpdate();
 
   @override
   Widget build(BuildContext context) {
     final m = UpdateManager.instance;
-    void check() => m.check(AppInfo.platform, AppInfo.version);
     return ValueListenableBuilder(
       valueListenable: m,
       builder: (context, state, _) {
         final s = S.current;
-        final busy = state is UpdateChecking || state is UpdateDownloading;
+        final found = updateFound(state);
         return TvPanel(
-          title: s.updateSectionHeader, detail: s.updateSectionDesc, icon: Icons.system_update,
-          children: [
-            Text(s.updateCurrentVersion(AppInfo.version), style: const TextStyle(fontSize: 12)),
-            ...switch (state) {
-              UpdateDownloading(:final version, :final percent) => [
-                Text(s.updateDownloadingProgress(version, percent),
-                  style: const TextStyle(fontSize: 12)),
-                LinearProgressIndicator(
-                  value: percent / 100, color: AppColors.red, backgroundColor: AppColors.tvGray),
-              ],
-              UpdateReady(:final version) => [TvStatus(s.updateReadyStatus(version), ok: true)],
-              UpToDate(:final version) => [TvStatus(s.updateUpToDate(version), ok: true)],
-              UpdateFailed() => [TvStatus(updateErrorText(state), ok: false)],
-              _ => const <Widget>[],
-            },
-            // One row for every state, so the focused button stays in place.
-            Row(spacing: 10, children: [
-              TvButton(
-                label: state is UpdateChecking
-                    ? s.updateChecking
-                    : state is UpdateReady
-                    ? s.updateRecheckBtn
-                    : s.updateCheckBtn,
-                icon: Icons.refresh, onPressed: busy ? null : check),
-              if (state is UpdateReady)
-                TvButton(
-                  label: s.updateInstallBtn(state.version),
-                  style: TvButtonStyle.primary, onPressed: m.install),
-            ]),
-          ]);
+          title: s.updateSectionHeader,
+          detail: updateStatus(state) ?? '${s.versionLabel} ${AppInfo.version}',
+          icon: Icons.system_update,
+          trailing: TvButton(
+            label: found ? s.updateNow : s.updateCheckBtn,
+            icon: Icons.refresh, compact: true,
+            style: found ? TvButtonStyle.primary : TvButtonStyle.dark,
+            onPressed: found
+                ? () => showUpdate(context, tvUpdateButton)
+                : m.isBusy ? null : m.check));
       });
   }
 }

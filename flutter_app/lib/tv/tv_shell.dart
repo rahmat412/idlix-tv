@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_info.dart';
 import '../core/repository/my_list.dart';
 import '../core/repository/notifications.dart';
 import '../core/repository/watch_history_sync.dart';
@@ -10,6 +9,7 @@ import '../core/update/update_manager.dart';
 import '../features/feed_rows.dart';
 import '../features/site_home.dart';
 import '../l10n/strings.dart';
+import '../ui/update_dialog.dart';
 import '../ui/app_colors.dart';
 import 'tv_account_page.dart';
 import 'tv_history_page.dart';
@@ -89,17 +89,10 @@ class _TvShellState extends State<TvShell> {
     _nodes[t]!.requestFocus();
   }
 
-  Future<void> _promptUpdate() async {
-    final m = UpdateManager.instance;
-    final state = m.value;
-    if (!m.showPrompt.value || state is! UpdateReady) return;
-    m.showPrompt.value = false;
-    final s = S.current;
-    final install = await showTvDialog<bool>(context,
-      title: s.updateDialogTitle(state.version),
-      message: s.updateDialogMessage(s.appNameTv, state.version, AppInfo.version),
-      actions: [(s.updateDialogLater, false), (s.updateDialogInstallNow, true)]);
-    if (install == true) await m.install();
+  void _promptUpdate() {
+    if (!UpdateManager.instance.showPrompt.value) return;
+    UpdateManager.instance.showPrompt.value = false;
+    showUpdate(context, tvUpdateButton);
   }
 
   Widget _page(TvTab t) => widget.pageBuilder?.call(t) ?? switch (t) {

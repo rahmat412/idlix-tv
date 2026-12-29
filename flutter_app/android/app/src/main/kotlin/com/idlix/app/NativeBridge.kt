@@ -109,7 +109,6 @@ class NativeBridge(private val context: Context, private val channel: MethodChan
                 DownloadService.stop()
                 result.success(null)
             }
-            "isValidApk" -> result.success(isValidApk(call.arguments as String))
             "installApk" -> result.success(installApk(call.arguments as String))
             else -> result.notImplemented()
         }

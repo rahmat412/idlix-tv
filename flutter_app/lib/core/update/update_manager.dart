@@ -1,15 +1,19 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../platform/native_bridge.dart';
 import '../config.dart';
 import '../net/api_client.dart';
+import '../store/prefs.dart';
+import 'app_swap.dart';
 import 'release_ini.dart';
 
-enum UpdateError { network, http, invalidResponse, download, invalidApk, install }
+enum UpdateError { network, http, invalidResponse, download, invalidFile, install }
 
 sealed class UpdateState {
   const UpdateState();
@@ -28,120 +32,177 @@ class UpToDate extends UpdateState {
   final String version;
 }
 
+class UpdateAvailable extends UpdateState {
+  const UpdateAvailable(this.release);
+  final Release release;
+}
+
 class UpdateDownloading extends UpdateState {
-  const UpdateDownloading(this.version, this.received, this.total);
-  final String version;
+  const UpdateDownloading(this.release, this.received, this.total);
+  final Release release;
   final int received, total;
   int get percent => total <= 0 ? 0 : (received * 100 ~/ total).clamp(0, 100);
 }
 
-class UpdateReady extends UpdateState {
-  const UpdateReady(this.version, this.path);
-  final String version, path;
+/// Handed over to the system, which may still ask the viewer.
+class UpdateInstalling extends UpdateState {
+  const UpdateInstalling(this.release);
+  final Release release;
 }
 
 class UpdateFailed extends UpdateState {
-  const UpdateFailed(this.error, [this.httpCode]);
+  const UpdateFailed(this.error, {this.httpCode, this.release});
   final UpdateError error;
   final int? httpCode;
+
+  /// Set when it was found but could not be installed.
+  final Release? release;
 }
 
-/// Self-update for sideloaded Android builds.
+/// Finds newer releases of this app and installs them.
 class UpdateManager extends ValueNotifier<UpdateState> {
-  UpdateManager._() : super(const UpdateIdle());
-  static final instance = UpdateManager._();
+  UpdateManager({
+    this.platform = AppPlatform.mobile, this.current = '',
+    Future<String> Function(Uri)? fetch,
+    Future<HttpClientResponse> Function(Uri)? open,
+    Future<Directory> Function()? folder,
+    Future<bool> Function(File)? hand,
+  }) : _fetch = fetch ?? ApiClient.instance.fetchText,
+       _open = open ?? ApiClient.instance.openStream,
+       _folder = folder ?? getTemporaryDirectory,
+       _customHand = hand,
+       super(const UpdateIdle());
+
+  /// Replaced in tests.
+  static UpdateManager instance = UpdateManager();
+
+  AppPlatform platform;
+  String current;
+  final Future<String> Function(Uri) _fetch;
+  final Future<HttpClientResponse> Function(Uri) _open;
+  final Future<Directory> Function() _folder;
+  final Future<bool> Function(File)? _customHand;
 
   final showPrompt = ValueNotifier(false);
-  bool _checkedOnStartup = false;
 
-  bool get isSupported => Platform.isAndroid;
+  /// iPhones only take apps that were signed for them.
+  bool get canInstall => platform != AppPlatform.ios;
+
+  bool get isBusy => value is UpdateChecking || value is UpdateDownloading;
 
   Future<void> checkOnStartup(AppPlatform platform, String current) async {
-    if (_checkedOnStartup) return;
-    _checkedOnStartup = true;
-    await check(platform, current);
+    this.platform = platform;
+    this.current = current;
+    await check();
+    if (value case UpdateAvailable(:final release)) {
+      if (Prefs.instance.getString(_offeredKey) == release.version) return;
+      Prefs.instance.setString(_offeredKey, release.version);
+      showPrompt.value = true;
+    } else if (value is UpdateFailed) {
+      // Nobody asked for this check.
+      value = const UpdateIdle();
+    }
   }
 
-  Future<void> check(AppPlatform platform, String current) async {
-    if (!isSupported || value is UpdateChecking || value is UpdateDownloading) return;
+  static const _offeredKey = 'update_offered';
+
+  Future<void> check() async {
+    if (isBusy) return;
     value = const UpdateChecking();
     try {
-      value = await _run(platform, current);
+      final release = ReleaseIni.parse(
+        await _fetch(Uri.parse(AppConfig.releasesIniUrl)), platform);
+      value = release == null
+          ? const UpdateFailed(UpdateError.invalidResponse)
+          : ReleaseIni.isUpdateRequired(current, release.version)
+          ? UpdateAvailable(release)
+          : UpToDate(ReleaseIni.normalize(current));
     } on HttpStatusException catch (e) {
-      value = UpdateFailed(UpdateError.http, e.status);
-    } catch (_) {
-      value = UpdateFailed(
-        value is UpdateDownloading ? UpdateError.download : UpdateError.network);
+      value = UpdateFailed(UpdateError.http, httpCode: e.status);
+    } catch (e) {
+      debugPrint('Update not checked: ${e.runtimeType}');
+      value = const UpdateFailed(UpdateError.network);
     }
-    if (value is UpdateReady) showPrompt.value = true;
   }
 
-  Future<UpdateState> _run(AppPlatform platform, String current) async {
-    final ini = await ApiClient.instance.fetchText(Uri.parse(AppConfig.releasesIniUrl)
-        .replace(queryParameters: {'ts': '${DateTime.now().millisecondsSinceEpoch}'}));
-    final release = ReleaseIni.parse(ini, platform);
-    if (release == null) return const UpdateFailed(UpdateError.invalidResponse);
-    final version = ReleaseIni.normalize(release.version);
-    final dir = Directory(p.join((await getTemporaryDirectory()).path, 'updates'));
+  Future<void> openDownloadPage() async {
+    await launchUrl(Uri.parse(AppConfig.releasesUrl), mode: LaunchMode.externalApplication);
+  }
+
+  /// Downloads what was found and hands it to the system.
+  Future<void> install() async {
+    final release = switch (value) {
+      UpdateAvailable(:final release) || UpdateInstalling(:final release) => release,
+      UpdateFailed(:final release) => release,
+      _ => null,
+    };
+    if (release == null) return;
+    if (!canInstall) return openDownloadPage();
+    var error = UpdateError.download;
+    try {
+      final file = await _download(release);
+      error = UpdateError.invalidFile;
+      if (!await _isWhole(file, release)) {
+        await file.delete();
+        throw const FormatException('Damaged download');
+      }
+      error = UpdateError.install;
+      value = UpdateInstalling(release);
+      if (!await (_customHand ?? _hand)(file)) throw const FileSystemException('Refused');
+    } catch (e) {
+      debugPrint('Update not installed: ${error.name} ${e.runtimeType}');
+      value = UpdateFailed(error, release: release);
+    }
+  }
+
+  Future<File> _download(Release release) async {
+    final dir = Directory(p.join((await _folder()).path, 'updates'));
     await dir.create(recursive: true);
-
-    if (!ReleaseIni.isUpdateRequired(current, version)) {
-      await _clean(dir);
-      return UpToDate(ReleaseIni.normalize(current));
+    final file = File(p.join(dir.path, p.basename(Uri.parse(release.link).path)));
+    if (await file.exists() && await _isWhole(file, release)) return file;
+    await for (final old in dir.list()) {
+      if (old is File) await old.delete();
     }
-    final safe = version.replaceAll(RegExp('[^a-zA-Z0-9._-]'), '_');
-    final apk = File(p.join(dir.path, 'idlix_${platform.name}_$safe.apk'));
-    if (await apk.exists() && await NativeBridge.instance.isValidApk(apk.path)) {
-      return UpdateReady(version, apk.path);
-    }
-    await _clean(dir);
-
-    final uri = Uri.parse(release.link);
-    if (uri.scheme != 'https') return const UpdateFailed(UpdateError.invalidResponse);
-    value = UpdateDownloading(version, 0, 0);
-    final tmp = File('${apk.path}.tmp');
-    final res = await ApiClient.instance.openStream(uri);
+    value = UpdateDownloading(release, 0, 0);
+    final res = await _open(Uri.parse(release.link));
     if (res.statusCode != 200) {
       await res.drain<void>();
       throw HttpStatusException(res.statusCode);
     }
-    final sink = tmp.openWrite();
-    var received = 0, lastPercent = -1;
+    final sink = file.openWrite();
+    var received = 0, percent = 0;
     try {
       await for (final chunk in res.timeout(const Duration(seconds: 60))) {
         sink.add(chunk);
         received += chunk.length;
-        final next = UpdateDownloading(version, received, res.contentLength);
-        if (next.percent != lastPercent) {
-          lastPercent = next.percent;
-          value = next;
-        }
+        final next = UpdateDownloading(release, received, res.contentLength);
+        if (next.percent == percent) continue;
+        percent = next.percent;
+        value = next;
       }
       await sink.flush();
     } finally {
       await sink.close();
     }
-    if (!await NativeBridge.instance.isValidApk(tmp.path)) {
-      await tmp.delete();
-      return const UpdateFailed(UpdateError.invalidApk);
-    }
-    await tmp.rename(apk.path);
-    return UpdateReady(version, apk.path);
+    return file;
   }
 
-  Future<void> _clean(Directory dir) async {
-    await for (final f in dir.list()) {
-      if (f is File) await f.delete();
-    }
-  }
+  static Future<bool> _isWhole(File file, Release release) async =>
+      '${await sha256.bind(file.openRead()).first}' == release.sha256;
 
-  Future<void> install() async {
-    final s = value;
-    if (s is! UpdateReady) return;
-    if (await NativeBridge.instance.installApk(s.path)) {
-      showPrompt.value = false;
-    } else {
-      value = const UpdateFailed(UpdateError.install);
+  Future<bool> _hand(File file) async {
+    switch (platform) {
+      case AppPlatform.tv || AppPlatform.mobile:
+        return NativeBridge.instance.installApk(file.path);
+      case AppPlatform.windows || AppPlatform.linux:
+        await AppSwap.prepare(file.path);
+      case AppPlatform.macos:
+        // The app may not change itself; the viewer drags the new one over it.
+        if (!await launchUrl(Uri.file(file.path))) return false;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      case AppPlatform.ios:
+        return false;
     }
+    exit(0);
   }
 }

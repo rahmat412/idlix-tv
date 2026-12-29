@@ -416,20 +416,26 @@ class _TvTextFieldState extends State<TvTextField> {
 }
 
 class TvPanel extends StatelessWidget {
-  const TvPanel({super.key, required this.title, this.detail, this.icon, required this.children});
+  const TvPanel({
+    super.key, required this.title, this.detail, this.icon, this.trailing,
+    this.children = const [],
+  });
   final String title;
   final String? detail;
   final IconData? icon;
+
+  /// Beside the title, for a panel that needs no more than a button.
+  final Widget? trailing;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 20),
-    padding: const EdgeInsets.all(18),
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
       color: AppColors.tvCard, borderRadius: BorderRadius.circular(10)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
       Row(spacing: 12, children: [
         if (icon != null) Icon(icon, color: AppColors.red, size: 22),
         Expanded(
@@ -438,6 +444,7 @@ class TvPanel extends StatelessWidget {
             if (detail != null)
               Text(detail!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ])),
+        ?trailing,
       ]),
       ...children,
     ]));

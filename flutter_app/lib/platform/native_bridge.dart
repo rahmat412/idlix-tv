@@ -104,8 +104,6 @@ class NativeBridge {
   Future<void> stopDownloads() => _invoke('stopDownloads');
   Future<void> requestNotificationPermission() => _invoke('requestNotificationPermission');
 
-  Future<bool> isValidApk(String path) async => await _invoke<bool>('isValidApk', path) ?? false;
-
   /// Opens the system installer, or the "unknown sources" screen first.
   Future<bool> installApk(String path) async => await _invoke<bool>('installApk', path) ?? false;
 }

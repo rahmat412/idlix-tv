@@ -147,6 +147,24 @@ String updateErrorText(UpdateFailed f) => switch (f.error) {
   UpdateError.http => S.current.updateErrorHttp(f.httpCode ?? 0),
   UpdateError.invalidResponse => S.current.updateErrorInvalidResponse,
   UpdateError.download => S.current.updateErrorDownloadFailed,
-  UpdateError.invalidApk => S.current.updateErrorInvalidApk,
+  UpdateError.invalidFile => S.current.updateErrorInvalidFile,
   UpdateError.install => S.current.updateErrorInstallFailed,
+};
+
+/// What to say about updates; null when nobody asked yet.
+String? updateStatus(UpdateState state) => switch (state) {
+  UpdateIdle() => null,
+  UpdateChecking() => S.current.updateChecking,
+  UpToDate(:final version) => '$version • ${S.current.updateUpToDate}',
+  UpdateAvailable(:final release) => S.current.updateAvailable(release.version),
+  UpdateDownloading(:final percent) => S.current.updateDownloading(percent),
+  UpdateInstalling() => S.current.updateInstalling,
+  UpdateFailed() => updateErrorText(state),
+};
+
+/// Whether there is something to install.
+bool updateFound(UpdateState state) => switch (state) {
+  UpdateAvailable() || UpdateDownloading() || UpdateInstalling() => true,
+  UpdateFailed(:final release) => release != null,
+  _ => false,
 };

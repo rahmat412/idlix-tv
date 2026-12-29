@@ -1,14 +1,22 @@
 enum AppPlatform {
   tv('TV'),
-  mobile('Mobile');
+  mobile('Mobile'),
+  ios('iOS'),
+  macos('macOS'),
+  windows('Windows'),
+  linux('Linux');
 
   const AppPlatform(this.section);
   final String section;
 }
 
+/// [sha256] is the checksum of the file behind [link].
+typedef Release = ({String version, String link, String sha256});
+
+/// The list of the newest files, one section for each kind of app.
 abstract final class ReleaseIni {
-  static ({String version, String link})? parse(String content, AppPlatform platform) {
-    String? section, version, link;
+  static Release? parse(String content, AppPlatform platform) {
+    String? section, version, link, sha256;
     for (final raw in content.replaceFirst('\uFEFF', '').split('\n')) {
       final line = raw.trim();
       if (line.isEmpty || line.startsWith('#') || line.startsWith(';')) continue;
@@ -24,10 +32,13 @@ abstract final class ReleaseIni {
           version = value;
         case 'link':
           link = value;
+        case 'sha256':
+          sha256 = value.toLowerCase();
       }
     }
-    if ((version ?? '').isEmpty || (link ?? '').isEmpty) return null;
-    return (version: version!, link: link!);
+    if (version == null || link == null || sha256 == null) return null;
+    if (Uri.tryParse(link)?.scheme != 'https') return null;
+    return (version: normalize(version), link: link, sha256: sha256);
   }
 
   static String _unquote(String v) {

@@ -7,54 +7,9 @@ import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/color_picker.dart';
 import '../ui/subtitle_overlay.dart';
+import 'setting_rows.dart';
 
 final _store = PlayerAppearanceStore.instance;
-
-class OptionPill extends StatelessWidget {
-  const OptionPill({super.key, required this.text, required this.selected, required this.onTap, this.icon});
-  final String text;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 44,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.red.withValues(alpha: 0.2) : AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected ? AppColors.red : Colors.white.withValues(alpha: 0.08),
-            width: selected ? 1.5 : 1),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
-          if (icon != null) Icon(icon, size: 16),
-          Flexible(
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12, fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
-          ),
-        ]),
-      ),
-    ),
-  );
-}
-
-Widget _pillGrid(List<Widget> pills) => Column(spacing: 8, children: [
-  for (var i = 0; i < pills.length; i += 2)
-    Row(spacing: 8, children: [
-      Expanded(child: pills[i]),
-      if (i + 1 < pills.length) Expanded(child: pills[i + 1]),
-    ]),
-]);
 
 class _Swatch extends StatelessWidget {
   const _Swatch({required this.color, required this.selected, required this.onTap, this.custom = false});
@@ -73,9 +28,9 @@ class _Swatch extends StatelessWidget {
       label: custom ? S.current.colorCustom : ColorMath.toHex(color),
       child: InkResponse(
         onTap: onTap,
-        radius: 24,
+        radius: 20,
         child: Container(
-          width: 36, height: 36,
+          width: 28, height: 28,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: custom && !selected ? AppColors.surfaceVariant : fill,
@@ -84,33 +39,40 @@ class _Swatch extends StatelessWidget {
               width: selected ? 2.5 : 1)),
           child: icon == null
               ? null
-              : Icon(icon, size: 18, color: selected && light ? Colors.black : Colors.white),
+              : Icon(icon, size: 15, color: selected && light ? Colors.black : Colors.white),
         ),
       ),
     );
   }
 }
 
+/// The control moves below the label when both do not fit on one line.
 class _Section extends StatelessWidget {
   const _Section(this.label, this.child);
   final String label;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 8,
-    children: [
-      Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-      child,
-    ],
-  );
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    constraints: const BoxConstraints(minHeight: 42),
+    alignment: Alignment.centerLeft,
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12, runSpacing: 6,
+        children: [Text(label, style: const TextStyle(fontSize: 14)), child])));
 }
 
 /// Background (optional), size, text colour and box colour pickers.
 class AppearanceControls extends StatelessWidget {
   const AppearanceControls({super.key, this.showBackground = true});
   final bool showBackground;
+
+  /// Opens the colour picker; not a colour itself.
+  static const _ownColor = -1;
 
   static String _sizeLabel(SubtitleSize v) => switch (v) {
     SubtitleSize.small => S.current.sizeSmall,
@@ -128,7 +90,8 @@ class AppearanceControls extends StatelessWidget {
   }) {
     void set(int c) => _store.update((a) => apply(a, c));
     return _Section(title, Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
       children: [
         for (final c in presets)
           _Swatch(color: c, selected: c == current, onTap: () => set(c)),
@@ -150,52 +113,38 @@ class AppearanceControls extends StatelessWidget {
     valueListenable: _store,
     builder: (context, a, _) {
       final s = S.current;
-      final customBox = !PlayerAppearance.boxPresets.contains(a.boxColor);
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: [
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _Section(s.subtitleTextSize, ChoiceButton(
+          a.size, SubtitleSize.values, label: _sizeLabel,
+          (v) => _store.update((a) => a.copyWith(size: v)))),
+        _swatches(context,
+          title: s.subtitleTextColor,
+          current: a.textColor,
+          presets: PlayerAppearance.textPresets,
+          apply: (a, c) => a.copyWith(textColor: c)),
+        _Section(s.subtitleBoxColor, ChoiceButton(
+          a.boxColor, const [...PlayerAppearance.boxPresets, _ownColor],
+          current: PlayerAppearance.boxPresets.contains(a.boxColor)
+              ? null
+              : ColorMath.toHex(a.boxColor, includeAlpha: true),
+          label: (color) => switch (color) {
+            0x00000000 => s.boxTransparent,
+            0x80000000 => s.boxBlack50,
+            0xC0000000 => s.boxBlack75,
+            0xFF000000 => s.boxBlackSolid,
+            _ => '${s.colorCustom}…',
+          },
+          (color) async {
+            final c = color != _ownColor ? color : await showColorPicker(context,
+              title: s.subtitleBoxColor, initial: a.boxColor, alpha: true);
+            if (c != null) _store.update((a) => a.copyWith(boxColor: c));
+          })),
         if (showBackground)
           _swatches(context,
             title: s.playerBgColor,
             current: a.backgroundColor,
             presets: PlayerAppearance.backgroundPresets,
             apply: (a, c) => a.copyWith(backgroundColor: c)),
-        _Section(s.subtitleTextSize, _pillGrid([
-          for (final v in SubtitleSize.values)
-            OptionPill(
-              text: _sizeLabel(v),
-              selected: a.size == v,
-              onTap: () => _store.update((a) => a.copyWith(size: v))),
-        ])),
-        _swatches(context,
-          title: s.subtitleTextColor,
-          current: a.textColor,
-          presets: PlayerAppearance.textPresets,
-          apply: (a, c) => a.copyWith(textColor: c)),
-        _Section(s.subtitleBoxColor, Column(spacing: 8, children: [
-          _pillGrid([
-            for (final (color, label) in [
-              (0x00000000, s.boxTransparent),
-              (0x80000000, s.boxBlack50),
-              (0xC0000000, s.boxBlack75),
-              (0xFF000000, s.boxBlackSolid),
-            ])
-              OptionPill(
-                text: label,
-                selected: a.boxColor == color,
-                onTap: () => _store.update((a) => a.copyWith(boxColor: color))),
-          ]),
-          OptionPill(
-            icon: Icons.palette,
-            text: customBox
-                ? '${s.colorCustom} (${ColorMath.toHex(a.boxColor, includeAlpha: true)})'
-                : s.colorCustom,
-            selected: customBox,
-            onTap: () async {
-              final c = await showColorPicker(context,
-                title: s.subtitleBoxColor, initial: a.boxColor, alpha: true);
-              if (c != null) _store.update((a) => a.copyWith(boxColor: c));
-            },
-          ),
-        ])),
       ]);
     },
   );
@@ -209,19 +158,13 @@ class AppearanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.current;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16, children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.playerAppearanceHeader,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            Text(s.playerAppearanceDesc,
-              style: const TextStyle(fontSize: 12, color: AppColors.textDim)),
-          ]),
-          ValueListenableBuilder(
-            valueListenable: _store,
-            builder: (_, a, _) => ClipRRect(
+    return SettingsCard(title: s.subtitlesHeader, children: [
+      ValueListenableBuilder(
+        valueListenable: _store,
+        builder: (_, a, _) => Row(spacing: 12, children: [
+          Expanded(
+            flex: 3,
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
@@ -230,42 +173,19 @@ class AppearanceCard extends StatelessWidget {
                   child: Stack(fit: StackFit.expand, children: [
                     const VideoFrameHint(),
                     SubtitleOverlay(cues: SubtitleOverlay.sample, appearance: a),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-          const AppearanceControls(),
-          ValueListenableBuilder(
-            valueListenable: _store,
-            builder: (_, a, _) => Wrap(
-              spacing: 12,
-              children: [
-                Text(s.subtitlePosition,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                Text('X: ${(a.posX * 100).round()}% • Y: ${(a.posY * 100).round()}%',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textDim)),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.surfaceVariant, foregroundColor: Colors.white),
-              onPressed: onEditPosition,
-              child: Text(s.adjustSubtitlePosition)),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _store.resetAll,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: Text(s.resetAllAppearance, style: const TextStyle(fontSize: 12))),
-          ),
-        ]),
-      ),
-    );
+                  ]))))),
+          Expanded(
+            flex: 2,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
+              Text('X ${(a.posX * 100).round()}% • Y ${(a.posY * 100).round()}%',
+                style: const TextStyle(fontSize: 11, color: AppColors.textDim)),
+              SmallButton(s.adjustPosition, onEditPosition),
+              SmallButton(s.reset, _store.resetAll),
+            ])),
+        ])),
+      const SizedBox(height: 4),
+      const AppearanceControls(),
+    ]);
   }
 }
 
