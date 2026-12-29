@@ -69,7 +69,7 @@ class _Site implements IdlixRepository {
   @override
   Future<MediaPage> browse({
     int page = 1, String? network, String? genre, String? excludeGenre,
-    String? country, String? language,
+    String? country, String? language, String? year, String sort = 'latest',
   }) async {
     asked.add('browse $page $network $genre $excludeGenre $country $language');
     return const MediaPage();

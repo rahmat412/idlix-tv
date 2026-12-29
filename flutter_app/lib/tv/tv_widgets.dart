@@ -219,12 +219,25 @@ class TvLineTraversal extends StatelessWidget {
     if (current.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
     }
-    final others = [for (final n in node.traversalDescendants) if (n != current) n];
+    final list = _listOf(current);
+    final sameList = <FocusNode, Rect>{};
+    final outside = <FocusNode, Rect>{};
+    for (final n in node.traversalDescendants) {
+      if (n == current) continue;
+      if (_listOf(n) == list) {
+        sameList[n] = n.rect;
+      } else if (_visiblePart(n) case final part when part.height >= 1) {
+        outside[n] = part;
+      }
+    }
+    FocusNode? find(FocusNode? Function(Map<FocusNode, Rect>, Rect, int) search, int direction) =>
+        search(sameList, current.rect, direction) ??
+        search(outside, _visiblePart(current), direction);
     final next = switch (e.logicalKey) {
-      LogicalKeyboardKey.arrowLeft => _beside(others, current.rect, -1),
-      LogicalKeyboardKey.arrowRight => _beside(others, current.rect, 1),
-      LogicalKeyboardKey.arrowUp => _onNextLine(others, current.rect, -1),
-      LogicalKeyboardKey.arrowDown => _onNextLine(others, current.rect, 1),
+      LogicalKeyboardKey.arrowLeft => find(_beside, -1),
+      LogicalKeyboardKey.arrowRight => find(_beside, 1),
+      LogicalKeyboardKey.arrowUp => find(_onNextLine, -1),
+      LogicalKeyboardKey.arrowDown => find(_onNextLine, 1),
       _ => current,
     };
     if (next == current) return KeyEventResult.ignored;
@@ -236,11 +249,25 @@ class TvLineTraversal extends StatelessWidget {
     return KeyEventResult.handled;
   }
 
-  static FocusNode? _closest(Iterable<FocusNode> nodes, double Function(Rect) distance) {
+  static ScrollableState? _listOf(FocusNode n) =>
+      Scrollable.maybeOf(n.context!, axis: Axis.vertical);
+
+  /// What is scrolled away from a list lies behind whatever surrounds it.
+  static Rect _visiblePart(FocusNode n) {
+    final rect = n.rect;
+    final box = _listOf(n)?.context.findRenderObject();
+    if (box is! RenderBox) return rect;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final bottom = top + box.size.height;
+    return Rect.fromLTRB(
+      rect.left, rect.top.clamp(top, bottom), rect.right, rect.bottom.clamp(top, bottom));
+  }
+
+  static FocusNode? _closest(Map<FocusNode, Rect> nodes, double Function(Rect) distance) {
     FocusNode? best;
     var bestDistance = double.infinity;
-    for (final n in nodes) {
-      final d = distance(n.rect);
+    for (final MapEntry(key: n, value: rect) in nodes.entries) {
+      final d = distance(rect);
       if (d < bestDistance) {
         best = n;
         bestDistance = d;
@@ -249,17 +276,20 @@ class TvLineTraversal extends StatelessWidget {
     return best;
   }
 
-  static FocusNode? _beside(List<FocusNode> nodes, Rect from, int direction) => _closest(
-    nodes.where((n) => n.rect.bottom > from.top && n.rect.top < from.bottom &&
-        (n.rect.center.dx - from.center.dx) * direction > 0),
+  static Map<FocusNode, Rect> _where(Map<FocusNode, Rect> nodes, bool Function(Rect) test) =>
+      {for (final MapEntry(:key, :value) in nodes.entries) if (test(value)) key: value};
+
+  static FocusNode? _beside(Map<FocusNode, Rect> nodes, Rect from, int direction) => _closest(
+    _where(nodes, (r) => r.bottom > from.top && r.top < from.bottom &&
+        (r.center.dx - from.center.dx) * direction > 0),
     (r) => (r.center.dx - from.center.dx).abs());
 
   /// First the nearest line, then whatever on it is closest sideways.
-  static FocusNode? _onNextLine(List<FocusNode> nodes, Rect from, int direction) {
-    final beyond = nodes.where((n) => direction > 0
-        ? n.rect.top >= from.bottom - 1
-        : n.rect.bottom <= from.top + 1);
-    final line = _closest(beyond, (r) => (r.center.dy - from.center.dy).abs())?.rect;
+  static FocusNode? _onNextLine(Map<FocusNode, Rect> nodes, Rect from, int direction) {
+    final beyond = _where(nodes, (r) => direction > 0
+        ? r.top >= from.bottom - 1
+        : r.bottom <= from.top + 1);
+    final line = beyond[_closest(beyond, (r) => (r.center.dy - from.center.dy).abs())];
     if (line == null) return null;
     double sideways(Rect r) => from.center.dx < r.left
         ? r.left - from.center.dx
@@ -267,7 +297,7 @@ class TvLineTraversal extends StatelessWidget {
         ? from.center.dx - r.right
         : 0;
     return _closest(
-      beyond.where((n) => n.rect.bottom > line.top && n.rect.top < line.bottom), sideways);
+      _where(beyond, (r) => r.bottom > line.top && r.top < line.bottom), sideways);
   }
 
   @override

@@ -358,11 +358,12 @@ void main() {
         contentId: 's2e25', contentType: 'episode', title: 'Show', slug: 'show',
         season: 2, episode: 25), seasons);
       await openList(t);
-      while (row() != 's2e1') {
+      for (var i = 0; i < 100 && row() != 's2e1'; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
         await t.pump(const Duration(milliseconds: 16));
         expect(row(), isNotNull);
       }
+      expect(row(), 's2e1');
       await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await t.pump();
       expect(button(), 'Season 2');

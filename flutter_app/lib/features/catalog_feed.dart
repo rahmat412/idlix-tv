@@ -38,6 +38,10 @@ class CatalogFeed extends ChangeNotifier {
   void selectGenre(String? value) {
     if (value == genre) return;
     genre = value;
+    restart();
+  }
+
+  void restart() {
     items = const [];
     refresh();
   }
@@ -94,9 +98,6 @@ class SearchFeed extends ChangeNotifier {
 
   final Future<List<MediaItem>> Function(String) _search;
   static const debounce = Duration(milliseconds: 400);
-  static const popular = [
-    'Avengers', 'Batman', 'Spider-Man', 'Anime', 'Action', 'Horror', 'Drama', 'Comedy',
-  ];
 
   String query = '';
   List<MediaItem> results = const [];
@@ -104,6 +105,8 @@ class SearchFeed extends ChangeNotifier {
   String? error;
   Timer? _timer;
   int _generation = 0;
+
+  bool get idle => query.trim().length < 2;
 
   void setQuery(String value) {
     if (value == query) return;
@@ -113,7 +116,7 @@ class SearchFeed extends ChangeNotifier {
     _timer?.cancel();
     final generation = ++_generation;
     error = null;
-    if (value.trim().length < 2) {
+    if (idle) {
       searching = false;
       results = const [];
     } else {

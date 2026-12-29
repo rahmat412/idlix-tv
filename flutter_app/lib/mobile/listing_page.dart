@@ -43,15 +43,19 @@ class _ListingPageState extends State<ListingPage> {
 
 /// A grid of posters that grows while scrolling.
 class EndlessPosters extends StatelessWidget {
-  const EndlessPosters(this.feed, {super.key});
+  const EndlessPosters(this.feed, {super.key, this.whenEmpty});
   final CatalogFeed feed;
+
+  /// Says that finding nothing is not a failure.
+  final String? whenEmpty;
 
   @override
   Widget build(BuildContext context) => Endless(feed, builder: (context, scroll) {
     final s = S.current;
     if (feed.items.isEmpty) {
-      return feed.loading
-          ? const Spinner()
+      if (feed.loading) return const Spinner();
+      return feed.error == null && whenEmpty != null
+          ? MessageView(title: whenEmpty!)
           : MessageView(
               title: feed.error ?? s.failedLoadRecommendations,
               actions: [FilledButton(onPressed: feed.refresh, child: Text(s.retry))]);

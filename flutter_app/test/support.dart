@@ -7,6 +7,7 @@ import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/core/store/player_appearance_store.dart';
 import 'package:idlix/core/store/player_settings_store.dart';
 import 'package:idlix/core/store/prefs.dart';
+import 'package:idlix/core/store/recent_searches.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -23,6 +24,7 @@ Future<void> resetStores() async {
   WatchHistoryStore.instance.useAccount(null);
   PlayerSettingsStore.instance.load();
   PlayerAppearanceStore.instance.load();
+  RecentSearches.instance.load();
 }
 
 /// Signs in to an account whose list is [api].
@@ -34,6 +36,42 @@ void useMyList(FakeMyListApi api) {
     list.dispose();
     MyList.instance = MyList();
   });
+}
+
+/// Knows what the search page asks for, and remembers which titles were asked for.
+class SearchRepository implements IdlixRepository {
+  bool failing = false;
+  int found = 3, topLoads = 0;
+  final browsed = <String>[];
+
+  T _answer<T>(T value) => failing ? throw Exception('offline') : value;
+
+  @override
+  Future<List<String>> topSearches() async {
+    topLoads++;
+    return _answer(['harry potter', 'dune', 'thor']);
+  }
+  @override
+  Future<List<FilterChoice>> years() async =>
+      _answer([for (var y = 2026; y > 1960; y--) FilterChoice('$y', '$y')]);
+  @override
+  Future<List<FilterChoice>> countries() async => _answer(const [
+    FilterChoice('GB', 'United Kingdom'), FilterChoice('XX', 'Atlantis'),
+    FilterChoice('KR', 'South Korea'),
+  ]);
+  @override
+  Future<List<FilterChoice>> networks() async =>
+      _answer(const [FilterChoice('netflix', 'Netflix'), FilterChoice('hbo', 'HBO')]);
+  @override
+  Future<MediaPage> browse({
+    int page = 1, String? network, String? genre, String? excludeGenre,
+    String? country, String? language, String? year, String sort = 'latest',
+  }) async {
+    browsed.add('$sort $year $country $network');
+    return _answer(MediaPage(items: titles('Match', found)));
+  }
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Knows one film.
@@ -150,7 +188,7 @@ class SeriesRepository implements IdlixRepository {
   @override
   Future<MediaPage> browse({
     int page = 1, String? network, String? genre, String? excludeGenre,
-    String? country, String? language,
+    String? country, String? language, String? year, String sort = 'latest',
   }) async => MediaPage(items: titles('Genre $genre', 3));
 
   @override

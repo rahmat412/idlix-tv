@@ -34,9 +34,9 @@ class S {
       _t('This trailer cannot be played here.', 'Trailer ini tidak bisa diputar di sini.');
   String get openInYouTube => _t('Open in YouTube', 'Buka di YouTube');
   String minutes(int a1) => _t('$a1 min', '$a1 mnt');
-  String country(String code) => switch (countryNames[code.toUpperCase()]) {
+  String country(String code, {String? orElse}) => switch (countryNames[code.toUpperCase()]) {
     (final en, final id) => _t(en, id),
-    null => code,
+    null => orElse ?? code,
   };
   String rankToday(int a1, {required bool series}) => series
       ? _t('#$a1 Series in Indonesia today', 'Serial #$a1 di Indonesia hari ini')
@@ -144,7 +144,13 @@ class S {
   String get noHistoryDesc => _t('Movies and TV shows you start watching will automatically appear here.', 'Tayangan yang belum selesai Anda tonton akan otomatis muncul di sini.');
   String get exploreHome => _t('Explore Home', 'Jelajahi Beranda');
   String get searchPlaceholder => _t('Search movies, TV shows, cast...', 'Cari film, serial TV, pemeran...');
-  String get popularSearches => _t('Popular Searches:', 'Pencarian Populer:');
+  String get topSearches => _t('Top Searches Today', 'Pencarian Teratas Hari Ini');
+  String get recentSearches => _t('Recent Searches', 'Pencarian Terakhir');
+  String get year => _t('Year', 'Tahun');
+  String get countryFilter => _t('Country', 'Negara');
+  String get network => _t('Network', 'Jaringan');
+  String get resetFilters => _t('Reset', 'Atur Ulang');
+  String get noTitlesMatch => _t('No titles match these filters', 'Tidak ada judul yang cocok dengan filter ini');
   String noResultsFor(Object a1) => _t('No results found for "$a1"', 'Tidak ada hasil ditemukan untuk "$a1"');
   String get loadingSecureStream => _t('Loading secure stream...', 'Memuat pemutaran aman...');
   String startingInSeconds(int a1) => _t('Starting in $a1 seconds', 'Memulai dalam $a1 detik');
@@ -446,7 +452,6 @@ class S {
   // TV wording that differs from mobile.
   String get appNameTv => _t('IDLIX TV', 'IDLIX TV');
   String get searchPlaceholderTv => _t('Type a movie, TV show title, or topic...', 'Ketik judul film, serial TV, atau topik pencarian...');
-  String get searchHintTv => _t('Use your TV remote or select a popular search above to find content.', 'Gunakan remote TV atau pilih pencarian populer di atas untuk mencari tontonan.');
   String get settingsDescTv => _t('Configure Subtitles, Player Appearance, and DNS directly from your TV remote.', 'Konfigurasi Subtitle, Tampilan Player, dan DNS langsung dari remote TV Anda.');
   String get subdlApiHeaderTv => _t('SubDL API Key (Third-Party Subtitle)', 'SubDL API Key (Third-Party Subtitle)');
   String get subdlDefaultHiddenInfo => _t('Built-in SubDL API key is active and hidden. You can test the connection or switch to your own key anytime.', 'API Key bawaan SubDL aktif dan disembunyikan. Anda dapat menguji koneksi atau beralih ke API Key sendiri kapan saja.');

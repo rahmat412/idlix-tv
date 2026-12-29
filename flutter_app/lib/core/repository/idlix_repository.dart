@@ -76,14 +76,35 @@ class IdlixRepository {
     defaultType: 'tv_series',
   );
 
-  /// Films and series together. Only this list can be filtered by network.
+  /// Films and series together. Only this list can be filtered by network or year.
   Future<MediaPage> browse({
     int page = 1, String? network, String? genre, String? excludeGenre,
-    String? country, String? language,
+    String? country, String? language, String? year, String sort = 'latest',
   }) async => MediaPage.fromJson(await _getJson('/api/browse', {
-    'page': page, 'limit': 20, 'sort': 'latest', 'network': network, 'genre': genre,
-    'excludeGenre': excludeGenre, 'country': country, 'language': language,
+    'page': page, 'limit': 20, 'sort': sort, 'network': network, 'genre': genre,
+    'excludeGenre': excludeGenre, 'country': country, 'language': language, 'year': year,
   }));
+
+  Future<List<FilterChoice>> years() async => _filterChoices(
+    'years', (y) => FilterChoice(asString(y), asString(y)));
+
+  Future<List<FilterChoice>> countries() async => _filterChoices(
+    'countries', (c) => FilterChoice(asString(c['code']), asString(c['name'])));
+
+  Future<List<FilterChoice>> networks() async => _filterChoices(
+    'networks', (n) => FilterChoice(asString(n['slug']), asString(n['label'])));
+
+  Future<List<FilterChoice>> _filterChoices(
+    String name, FilterChoice Function(dynamic) read) async {
+    final data = (await _getJson('/api/browse/$name'))['data'];
+    return [if (data is List) for (final value in data) read(value)];
+  }
+
+  /// What people searched for most in the last 24 hours, in order.
+  Future<List<String>> topSearches() async {
+    final terms = (await _getJson('/api/search/trending'))['trending'];
+    return [if (terms is List) for (final t in terms) if (asString(t).isNotEmpty) asString(t)];
+  }
 
   /// The banner and rows of the website's home page.
   Future<Json> homepage() => _getJson('/api/homepage');
