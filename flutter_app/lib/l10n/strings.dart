@@ -69,6 +69,20 @@ class S {
     return passed.inDays < 30 ? count(passed.inDays, 'day', 'hari') : date(time.toLocal());
   }
 
+  String get notifications => _t('Notifications', 'Notifikasi');
+  String get notification => _t('Notification', 'Notifikasi');
+  String get noNotifications => _t('No notifications yet.', 'Belum ada notifikasi.');
+  String get notificationsNotLoaded =>
+      _t('Notifications could not be loaded.', 'Notifikasi tidak bisa dimuat.');
+  String get unread => _t('Unread', 'Belum dibaca');
+  String get today => _t('Today', 'Hari ini');
+  String get yesterday => _t('Yesterday', 'Kemarin');
+  String get thisWeek => _t('This week', 'Minggu ini');
+  String get earlier => _t('Earlier', 'Sebelumnya');
+  String repliedToYou(String a1) => _t('$a1 replied to you', '$a1 membalas Anda');
+  String mentionedYou(String a1) => _t('$a1 mentioned you', '$a1 menyebut Anda');
+  String likedYours(String a1) => _t('$a1 liked your comment', '$a1 menyukai komentar Anda');
+
   String get comments => _t('Comments', 'Komentar');
   String get reviews => _t('Reviews', 'Ulasan');
   String get sortBest => _t('Best', 'Terbaik');

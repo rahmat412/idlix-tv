@@ -13,6 +13,7 @@ import 'detail_controller.dart';
 import 'download_widgets.dart';
 import 'home_page.dart';
 import 'media_widgets.dart';
+import 'notifications_page.dart';
 
 enum LibraryTab { history, downloads }
 
@@ -79,7 +80,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   tooltip: s.clearAll,
                   onPressed: () => _confirmClear(tab),
                   icon: const Icon(Icons.delete_outline)),
-              if (!isWide(context)) ...const [AccountButton(), SettingsButton()],
+              if (!isWide(context)) ...const [
+                NotificationsButton(), AccountButton(), SettingsButton(),
+              ],
             ])),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

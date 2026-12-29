@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../core/repository/my_list.dart';
+import '../core/repository/notifications.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/store/watch_history_store.dart';
 import '../core/update/update_manager.dart';
@@ -82,6 +83,7 @@ class _TvShellState extends State<TvShell> {
     });
     if (t == TvTab.home || t == TvTab.history) WatchHistorySync.instance.refresh();
     if (t == TvTab.home) MyList.instance.refresh();
+    if (t == TvTab.account) Notifications.instance.refresh();
     _nodes[t]!.requestFocus();
   }
 
@@ -202,6 +204,16 @@ class _TvShellState extends State<TvShell> {
           for (final t in TvTab.values) _item(t),
         ])))));
 
+  /// Notifications are read under Account.
+  Widget _marked(TvTab t, Widget icon) => t != TvTab.account
+      ? icon
+      : ValueListenableBuilder(
+          valueListenable: Notifications.instance,
+          child: icon,
+          builder: (_, unread, icon) => Center(
+            child: Badge(
+              isLabelVisible: unread > 0, backgroundColor: AppColors.red, child: icon)));
+
   Widget _item(TvTab t) => TvFocusable(
     focusNode: _nodes[t],
     onPressed: () => _select(t),
@@ -217,8 +229,8 @@ class _TvShellState extends State<TvShell> {
         child: Row(children: [
           SizedBox(
             width: 44,
-            child: Icon(t.icon, size: 20,
-              color: t == _tab && !focused ? AppColors.red : color)),
+            child: _marked(t, Icon(t.icon, size: 20,
+              color: t == _tab && !focused ? AppColors.red : color))),
           // Flexible, because the drawer is still widening when this appears.
           if (_expanded)
             Flexible(

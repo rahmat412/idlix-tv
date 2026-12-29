@@ -215,9 +215,11 @@ class DetailController extends ChangeNotifier {
     final download = downloads.byId(args.contentId ?? args.slug) ??
         downloads.bySlug(args.slug).firstOrNull;
     final slug = history?.slug.orNull ?? download?.slug.orNull ?? args.slug;
-    final targetId = args.contentId ?? history?.contentId;
-    final targetSeason = args.season ?? history?.seasonNumber;
-    final targetEpisode = args.episode ?? history?.episodeNumber;
+    // An episode that was asked for goes before the one that was left off.
+    final left = args.season == null ? history : null;
+    final targetId = args.contentId ?? left?.contentId;
+    final targetSeason = args.season ?? left?.seasonNumber;
+    final targetEpisode = args.episode ?? left?.episodeNumber;
     final asSeries = isSeriesType(args.contentType) ||
         isSeriesType(history?.contentType) ||
         isSeriesType(download?.contentType) ||
@@ -330,7 +332,7 @@ class DetailController extends ChangeNotifier {
         episodes.firstWhereOrNull((e) => e.episodeNumber == wantedEpisode) ??
         episodes.firstOrNull;
     selectedSeason = season;
-    if (args.contentId == null) await _skipFinished();
+    if (args.contentId == null && args.episode == null) await _skipFinished();
   }
 
   static bool _isFinished(Episode e) => WatchHistoryStore.instance.progressOf(e.id) >= 1;
