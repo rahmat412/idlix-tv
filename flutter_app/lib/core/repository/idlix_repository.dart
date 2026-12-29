@@ -101,9 +101,7 @@ class IdlixRepository {
     final asked = _gates[key];
     final ready = asked == null ? null : await _orNull(() => asked);
     if (ready != null && ready.isUsable) return ready;
-    final gate = await _openGate(type, id);
-    _gates[key] = Future.value(gate);
-    return gate;
+    return _gates[key] = _openGate(type, id);
   }
 
   final _api = ApiClient.instance;

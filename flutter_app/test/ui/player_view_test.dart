@@ -52,9 +52,12 @@ void main() {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    const channel = MethodChannel('idlix/window');
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async => null);
-    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final messenger = t.binding.defaultBinaryMessenger;
+    for (final name in ['idlix/window', 'fullscreen_window']) {
+      final channel = MethodChannel(name);
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    }
     session = PlaybackSession(sources: PlaybackSources(
       resolve: (_, tick, _, _) async {
         countdown = tick;

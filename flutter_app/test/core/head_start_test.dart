@@ -33,6 +33,7 @@ class _Overrides extends HttpOverrides {
 
 void main() {
   const wait = 1500;
+  var answerAfter = Duration.zero;
   late HttpServer site;
   final asked = <String>[], claims = <Map<String, Object?>>[];
 
@@ -48,6 +49,7 @@ void main() {
       final Object answer;
       if (r.uri.path.contains('play-info')) {
         final now = DateTime.now().millisecondsSinceEpoch;
+        await Future<void>.delayed(answerAfter);
         answer = {
           'gateToken': 'gate${asked.length}', 'serverNow': now, 'unlockAt': now + wait,
           'verification': {'siteKey': 'key', 'action': 'play'},
@@ -68,19 +70,22 @@ void main() {
   setUp(() {
     asked.clear();
     claims.clear();
+    answerAfter = Duration.zero;
     IdlixRepository.clearPlaybackCache();
   });
 
   int count(String part) => asked.where((p) => p.contains(part)).length;
 
-  Future<(int, List<int>)> play(String id, {int answerAfter = 0, CancelToken? cancel}) async {
+  Future<(int, List<int>)> play(String id, {
+    void Function(List<int> seconds)? onCheck, CancelToken? cancel,
+  }) async {
     final clock = Stopwatch()..start();
     final seconds = <int>[];
     await IdlixRepository.instance.resolveStream(
       contentType: 'movie', contentId: id, contentTitle: 'Film',
       onCountdown: seconds.add,
       onVerification: (_) async {
-        await Future<void>.delayed(Duration(milliseconds: answerAfter));
+        onCheck?.call(seconds);
         return 'checked';
       },
       cancel: cancel);
@@ -91,16 +96,16 @@ void main() {
     await IdlixRepository.instance.prepare('movie', 'a');
     await IdlixRepository.instance.prepare('movie', 'a');
     await Future<void>.delayed(const Duration(milliseconds: wait));
-    final (took, seconds) = await play('a');
-    expect(took, lessThan(1000));
+    final (_, seconds) = await play('a');
     expect(seconds, [0]);
     expect(count('play-info'), 1);
     expect(claims.single, {'gateToken': 'gate1', 'verificationToken': 'checked'});
   });
 
   test('otherwise it waits in full, with the check in the same time', () async {
-    final (took, seconds) = await play('b', answerAfter: 1000);
-    expect(took, inInclusiveRange(wait - 50, wait + 900));
+    final (took, seconds) = await play('b',
+      onCheck: (seconds) => expect(seconds, isNot(contains(0))));
+    expect(took, greaterThan(wait - 50));
     expect(seconds, [2, 1, 0]);
     expect(claims, hasLength(1));
   });
@@ -111,12 +116,23 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 700));
     cancel.cancel();
     await left;
-    final (took, _) = await play('c');
-    expect(took, lessThan(wait - 300));
+    final (_, seconds) = await play('c');
+    expect(seconds, isNot(contains(2)));
     expect(count('play-info'), 1);
     IdlixRepository.clearPlaybackCache();
     await play('c');
     expect(count('play-info'), 2);
+  });
+
+  test('leaving before the website answered does not ask it again', () async {
+    answerAfter = const Duration(milliseconds: 300);
+    final cancel = CancelToken();
+    final left = expectLater(play('d', cancel: cancel), throwsA(isA<CancelledException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    cancel.cancel();
+    await play('d');
+    await left;
+    expect(count('play-info'), 1);
   });
 
   test('a gate counts down and is not used when it is too old', () {
