@@ -1,10 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/auth.dart';
+import '../core/store/auth_session_store.dart';
 import '../core/util/text.dart';
 import '../features/account_controller.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
+
+/// Offers to sign in when there is no account yet.
+Future<bool> signedIn(
+  BuildContext context, {required String title, required String message}) async {
+  if (AuthSessionStore.instance.isAuthenticated) return true;
+  final s = S.current;
+  final signIn = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(s.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(s.accountSignInBtn)),
+      ]));
+  if (signIn != true || !context.mounted) return false;
+  await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AccountPage()));
+  return AuthSessionStore.instance.isAuthenticated;
+}
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key});

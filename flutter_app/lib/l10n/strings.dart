@@ -172,6 +172,32 @@ class S {
   String get commentsNotLoaded =>
       _t('Comments could not be loaded.', 'Komentar tidak bisa dimuat.');
   String get commentRemoved => _t('This comment was removed.', 'Komentar ini dihapus.');
+  String get addComment => _t('Add a comment', 'Tulis komentar');
+  String get commentHint => _t('What did you think?', 'Bagaimana menurut Anda?');
+  String get signInToComment =>
+      _t('Sign in to comment and like.', 'Masuk dulu untuk berkomentar dan menyukai.');
+  String get postComment => _t('Post', 'Kirim');
+  String get sending => _t('Sending…', 'Mengirim…');
+  String get reply => _t('Reply', 'Balas');
+  String replyTo(String name) => _t('Reply to $name', 'Balas $name');
+  String get edit => _t('Edit', 'Ubah');
+  String get editComment => _t('Edit comment', 'Ubah komentar');
+  String get edited => _t('edited', 'diubah');
+  String get waitsForReview => _t('Waiting for review', 'Menunggu persetujuan');
+  String rate(int stars) => _t('Rate $stars/10', 'Beri nilai $stars/10');
+  String get rateOptional => _t('Optional', 'Opsional');
+  String get like => _t('Like', 'Suka');
+  String get pressToLike => _t('Press OK on a comment to like it.', 'Tekan OK pada komentar untuk menyukainya.');
+  String get commentNotSent => _t(
+      'Not sent. Check your connection and try again.',
+      'Tidak terkirim. Periksa koneksi Anda dan coba lagi.');
+  String get likeNotSaved =>
+      _t('Your like could not be saved.', 'Suka Anda tidak bisa disimpan.');
+  String get deleteCommentTitle => _t('Delete this comment?', 'Hapus komentar ini?');
+  String get deleteCommentMessage =>
+      _t('This cannot be undone.', 'Ini tidak bisa dibatalkan.');
+  String get commentNotDeleted =>
+      _t('The comment could not be deleted.', 'Komentar tidak bisa dihapus.');
   String get moreComments => _t('Show more comments', 'Tampilkan komentar lainnya');
   String get allComments => _t('All comments', 'Semua komentar');
   String moreReplies(int a1) =>

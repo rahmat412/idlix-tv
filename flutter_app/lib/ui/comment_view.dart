@@ -54,7 +54,7 @@ class CommentsHeading extends StatelessWidget {
 
 class CommentView extends StatelessWidget {
   const CommentView(this.comment, {
-    super.key, this.isReply = false, this.lines, this.collapsible = true,
+    super.key, this.isReply = false, this.lines, this.collapsible = true, this.actions,
   });
   final Comment comment;
   final bool isReply;
@@ -62,6 +62,9 @@ class CommentView extends StatelessWidget {
   /// Cuts the text off without a way to open it, for cards.
   final int? lines;
   final bool collapsible;
+
+  /// Below the text, in place of the likes beside the name.
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -84,12 +87,16 @@ class CommentView extends StatelessWidget {
               Text('★ $rating/10', style: const TextStyle(
                 fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.gold)),
             if (c.createdAt case final time?) Text(s.ago(time), style: muted),
-            if (c.likes > 0)
+            if (c.edited && !c.removed) Text(s.edited, style: muted),
+            if (c.waiting)
+              Text(s.waitsForReview, style: muted.copyWith(color: AppColors.gold)),
+            if (c.likes > 0 && actions == null)
               Semantics(
                 label: s.likes(c.likes),
                 excludeSemantics: true,
                 child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
-                  const Icon(Icons.favorite_border, size: 12, color: AppColors.textDim),
+                  Icon(c.liked ? Icons.favorite : Icons.favorite_border, size: 12,
+                    color: c.liked ? AppColors.red : AppColors.textDim),
                   Text(compactCount(c.likes), style: muted),
                 ])),
           ]),
@@ -102,6 +109,7 @@ class CommentView extends StatelessWidget {
             MoreText(text, lines: 6, style: body)
           else
             Text(text, style: body),
+          ?actions,
         ])),
     ]);
   }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/comment.dart';
+import '../core/store/auth_session_store.dart';
 import '../features/comments_feed.dart';
 import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
@@ -35,7 +36,11 @@ class _TvCommentsPageState extends State<TvCommentsPage> {
         builder: (_, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 24, 28, 12),
-            child: CommentsHeading(_feed, size: 24)),
+            child: Row(spacing: 16, children: [
+              CommentsHeading(_feed, size: 24),
+              Text(S.current.pressToLike,
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ])),
           Padding(
             padding: const EdgeInsets.fromLTRB(28, 0, 28, 8),
             child: _filters()),
@@ -107,12 +112,30 @@ class _TvCommentsPageState extends State<TvCommentsPage> {
             compact: true, onPressed: () => _feed.loadReplies(comment))),
     ]);
 
-  /// Only focusable so that the remote can walk through the text.
+  Future<void> _like(Comment comment) async {
+    final s = S.current;
+    if (comment.removed || comment.waiting || _feed.isMine(comment)) return;
+    String? problem;
+    if (AuthSessionStore.instance.isAuthenticated) {
+      try {
+        await _feed.toggleLike(comment);
+      } catch (e) {
+        problem = commentProblem(e, s.likeNotSaved);
+      }
+    } else {
+      problem = s.signInToComment;
+    }
+    if (problem == null || !mounted) return;
+    await showTvDialog<void>(context,
+      title: s.comments, message: problem, actions: [(s.back, null)]);
+  }
+
   Widget _tile(Comment comment, {bool isReply = false}) => Padding(
     key: ValueKey(comment.id),
     padding: EdgeInsets.only(left: isReply ? 40 : 0, bottom: 6),
     child: TvFocusable(
       autofocus: comment.id == widget.startAt,
+      onPressed: () => _like(comment),
       builder: (_, focused) => Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(

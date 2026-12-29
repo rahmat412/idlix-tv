@@ -222,6 +222,38 @@ class IdlixRepository {
       'limit': 50, 'order': 'time', 'exclude': except.isEmpty ? null : except.join(','),
     }))['replies'], Comment.fromJson);
 
+  Future<Json> _sent(Future<ApiResponse> answer) async {
+    final r = await answer;
+    return r.ok ? r.json : throw HttpStatusException(r.status, r.errorMessage(''));
+  }
+
+  Future<void> likeComment(String id, {required bool liked}) =>
+      _sent(_api.post(_api.url('/api/comments/$id/vote'), {'value': liked ? 1 : 0}));
+
+  /// [nested] when it answers a reply rather than the comment itself.
+  Future<Comment> postComment({
+    required String type, required String id, required String text,
+    int? rating, Comment? replyTo, bool nested = false,
+  }) async {
+    final answer = await _sent(_api.post(_api.url('/api/comments'), {
+      'targetType': type, 'targetId': id, 'parentId': ?replyTo?.id,
+      'content': text, 'replyToName': ?replyTo?.author, 'rating': ?rating,
+    }));
+    final me = AuthSessionStore.instance.value;
+    return Comment.fromJson({
+      'userId': me?.id, 'displayName': me?.effectiveName, 'avatar': me?.avatar, 'role': me?.role,
+      'content': text, 'rating': rating, 'createdAt': DateTime.now().toIso8601String(),
+      'depth': replyTo == null ? 0 : nested ? 2 : 1, 'replyToName': replyTo?.author,
+      ...withoutNulls(asMap(answer['comment']) ?? asMap(answer['data']) ?? answer),
+    });
+  }
+
+  Future<void> editComment(String id, String text) =>
+      _sent(_api.patch(_api.url('/api/comments/$id'), {'content': text}));
+
+  Future<void> deleteComment(String id) =>
+      _sent(_api.delete(_api.url('/api/comments/$id')));
+
   Future<EpisodeResponse?> episodeDetail(String slug, int season, int episode) => _orNull(
     () async => EpisodeResponse.fromJson(
       await _getJson('/api/series/$slug/season/$season/episode/$episode'),
