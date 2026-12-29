@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/search_start.dart';
 import 'package:idlix/features/site_home.dart';
 import 'package:idlix/features/spotlight.dart';
 import 'package:idlix/l10n/strings.dart';
@@ -12,6 +13,7 @@ import 'package:idlix/mobile/home_page.dart';
 import 'package:idlix/mobile/hover_preview.dart';
 import 'package:idlix/mobile/media_widgets.dart';
 import 'package:idlix/mobile/mobile_shell.dart';
+import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/ui/app_colors.dart';
 import 'package:idlix/ui/ranked.dart';
 import 'package:idlix/ui/tile_art.dart';
@@ -55,6 +57,34 @@ void main() {
     await resetStores();
     site = StoryRepository();
     HoverPreview.feed = SpotlightFeed(repository: site, rest: HoverPreview.rest);
+  });
+
+  testWidgets('pages start right below the title bar of a Mac', (t) async {
+    t.view.physicalSize = const Size(1100, 760);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      builder: (_, app) => MediaQuery(
+        data: const MediaQueryData(size: Size(1100, 760), padding: EdgeInsets.only(top: 32)),
+        child: app!),
+      home: MobileShell(pageBuilder: (_) => const SafeArea(
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Padding(padding: EdgeInsets.all(12), child: Text('first line')))))));
+    await t.pump();
+    expect(t.getTopLeft(find.text('first line')).dy, 32);
+    expect(t.getTopLeft(find.bySemanticsLabel(S.current.appName)).dy, greaterThanOrEqualTo(32));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('top searches use both halves of a wide window', (t) async {
+    await _pump(t, const Size(1100, 760), SearchPage(
+      start: SearchStart(repository: SearchRepository())));
+    await t.pump();
+    final tiles = [for (final e in find.byType(ListTile).evaluate()) t.getRect(find.byWidget(e.widget))];
+    expect({for (final r in tiles) r.left}, {0, 550});
+    expect({for (final r in tiles) r.width}, {550});
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('resizing swaps the menu and keeps the open page as it was', (t) async {

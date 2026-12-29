@@ -16,6 +16,7 @@ import 'package:idlix/features/site_home.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/catalog_page.dart';
+import 'package:idlix/mobile/comments_sheet.dart';
 import 'package:idlix/mobile/detail_controller.dart';
 import 'package:idlix/mobile/detail_page.dart';
 import 'package:idlix/mobile/filter_sheet.dart';
@@ -340,23 +341,30 @@ void main() {
       expect([for (final e in c.listedEpisodes) e.id], ['s1e3', 's1e2', 's1e1']);
       await see(find.textContaining('${s.date(DateTime(2026, 12, 3))} • ★ 8.0'));
 
-      await see(find.text('9.1/10'));
-      await see(find.text('About show, best'));
-      await see(find.text(s.moreReplies(2)));
-      await t.tap(find.text(s.moreReplies(2)));
+      await t.scrollUntilVisible(find.byType(CommentsCard), -120, scrollable: page);
+      await t.ensureVisible(find.byType(CommentsCard));
       await t.pumpAndSettle();
-      expect(find.text('@Eve Reply 3'), findsOneWidget);
-      expect(find.text('Reply 1'), findsOneWidget);
-      await see(find.text(s.moreComments));
-      await t.tap(find.text(s.moreComments));
+      expect(find.text('9.1/10'), findsOneWidget);
+      await t.tap(find.byType(CommentsCard));
       await t.pumpAndSettle();
-      await see(find.text('About more, best'));
-      expect(find.text(s.moreComments), findsNothing);
+      final sheet = find.byType(DraggableScrollableSheet);
+      if (size.width < 700) expect(t.getTopLeft(sheet).dy, closeTo(size.width * 9 / 16, 1));
+      final list = find.descendant(of: sheet, matching: find.byType(Scrollable)).first;
+      Finder inside(Finder what) => find.descendant(of: sheet, matching: what);
+      Future<void> read(Finder what) async {
+        await t.scrollUntilVisible(what, 80, scrollable: list);
+        await t.pumpAndSettle();
+      }
+      await read(find.text(s.moreReplies(2)).first);
+      await t.ensureVisible(find.text(s.moreReplies(2)).first);
+      await t.pumpAndSettle();
+      await t.tap(find.text(s.moreReplies(2)).first);
+      await t.pumpAndSettle();
+      await read(find.text('@Eve Reply 3'));
+      expect(find.text('Reply 1'), findsWidgets);
+      await read(find.text('About more, best'));
 
-      await t.scrollUntilVisible(find.byIcon(Icons.sort), -120, scrollable: page);
-      await t.ensureVisible(find.byIcon(Icons.sort));
-      await t.pumpAndSettle();
-      await t.tap(find.byIcon(Icons.sort));
+      await t.tap(inside(find.byIcon(Icons.sort)));
       await t.pumpAndSettle();
       await t.tap(find.text(s.sortLatest).last);
       await t.pumpAndSettle();
@@ -366,7 +374,7 @@ void main() {
       expect(c.comments.comments.first.text, 'About s1e1, latest');
       await t.tap(find.widgetWithText(ChoiceChip, s.reviews));
       await t.pumpAndSettle();
-      expect(find.text(s.noReviews), findsOneWidget);
+      expect(inside(find.text(s.noReviews)), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

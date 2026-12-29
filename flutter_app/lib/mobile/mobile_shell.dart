@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import 'card_row.dart';
 import 'catalog_page.dart';
 import 'home_page.dart';
 import 'library_page.dart';
+import 'player_sheets.dart';
 import 'search_page.dart';
 
 /// Navigation at the bottom, or at the side of a wide window. Tabs are built on first visit and then kept alive.
@@ -101,7 +104,7 @@ class _MobileShellState extends State<MobileShell> {
         if (!popped) _select(0);
       },
       child: Scaffold(
-        body: Row(children: [
+        body: _raised(context, Row(children: [
           if (wide) _sideMenu(tabs),
           // Keyed, so that resizing the window keeps the pages.
           Expanded(
@@ -110,7 +113,7 @@ class _MobileShellState extends State<MobileShell> {
               for (var i = 0; i < 5; i++)
                 _visited.contains(i) ? _page(i) : const SizedBox.shrink(),
             ])),
-        ]),
+        ])),
         bottomNavigationBar: wide ? null : NavigationBar(
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.red.withValues(alpha: 0.15),
@@ -124,6 +127,16 @@ class _MobileShellState extends State<MobileShell> {
                 selectedIcon: Icon(icon, color: AppColors.red),
                 label: label),
           ])));
+  }
+
+  /// The space on top of every page is enough below the title bar of a Mac.
+  Widget _raised(BuildContext context, Widget child) {
+    final media = MediaQuery.of(context);
+    if (!usesMouse) return child;
+    return MediaQuery(
+      data: media.copyWith(
+        padding: media.padding.copyWith(top: math.max(0, media.padding.top - 12))),
+      child: child);
   }
 
   Widget _sideMenu(List<(IconData, String)> tabs) => NavigationRail(

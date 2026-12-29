@@ -60,8 +60,9 @@ class _HomePageState extends State<HomePage> {
       final banner = _feed.banner;
       final margin = homeMargin(context);
       // The side menu holds what is in the header.
-      final header = SafeArea(
-        bottom: false, child: isWide(context) ? const SizedBox.shrink() : const HomeHeader());
+      final header = isWide(context)
+          ? const SizedBox.shrink()
+          : const SafeArea(bottom: false, child: HomeHeader());
       return RefreshIndicator(
         color: AppColors.red,
         onRefresh: () => Future.wait([

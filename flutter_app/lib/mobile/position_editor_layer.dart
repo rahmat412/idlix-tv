@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/store/player_appearance_store.dart';
 import '../l10n/strings.dart';
+import '../platform/mac_window.dart';
 import '../ui/app_colors.dart';
 import '../ui/position_editor.dart';
 import '../ui/subtitle_overlay.dart';
@@ -145,12 +146,10 @@ class _PositionEditorPageState extends State<PositionEditorPage> {
   );
 }
 
-const _window = MethodChannel('idlix/window');
-
 /// Desktops make the window fullscreen; phones hide the bars and turn.
 bool _windowFullscreen(bool on) {
   if (Platform.isMacOS) {
-    unawaited(_window.invokeMethod('setFullscreen', on));
+    MacWindow.setFullscreen(on);
   } else if (Platform.isWindows || Platform.isLinux) {
     unawaited(FullScreenWindow.setFullScreen(on));
   } else {

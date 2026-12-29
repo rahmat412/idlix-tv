@@ -9,6 +9,7 @@ import '../core/store/player_appearance_store.dart';
 import '../core/store/player_settings_store.dart';
 import '../core/util/text.dart';
 import '../l10n/strings.dart';
+import '../platform/mac_window.dart';
 import '../platform/native_bridge.dart';
 import '../playback/playback_session.dart';
 import '../playback/player_engine.dart';
@@ -126,14 +127,26 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
     _accelerate?.cancel();
     _secondClick?.cancel();
     if (_changedBrightness) _native.setBrightness(null);
+    if (!_buttonsShown) MacWindow.showButtons(true);
     super.dispose();
   }
 
   static const _awayAfter = Duration(seconds: 8);
 
+  bool _buttonsShown = true;
+
+  /// A video that plays has the window to itself.
+  void _syncWindowButtons() {
+    final show = _controls || !widget.fillsWindow;
+    if (show == _buttonsShown) return;
+    _buttonsShown = show;
+    MacWindow.showButtons(show);
+  }
+
   void _scheduleHide() {
     _hide?.cancel();
     _away = false;
+    _syncWindowButtons();
     if (!_controls || _onControls || _panelOpen || !_engine.isReady) return;
     if (!_engine.isPlaying && !widget.fillsWindow) return;
     _hide = Timer(
@@ -143,6 +156,7 @@ class MobilePlayerViewState extends State<MobilePlayerView> {
           _controls = false;
           _away = !_engine.isPlaying;
         });
+        _syncWindowButtons();
       });
   }
 

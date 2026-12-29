@@ -140,8 +140,11 @@ class _HeroPagerState extends State<HeroPager> {
   Widget _slide(MediaItem m, bool wide) => GestureDetector(
     onTap: () => openDetail(context, DetailArgs.media(m)),
     child: Stack(fit: StackFit.expand, children: [
-      NetImage(m.backdropUrl.orNull ?? m.posterUrl,
-        alignment: wide ? Alignment.topCenter : Alignment.center),
+      // Short of the shade, or its last line would show through.
+      Positioned.fill(
+        bottom: 1,
+        child: NetImage(m.backdropUrl.orNull ?? m.posterUrl,
+          alignment: wide ? Alignment.topCenter : Alignment.center)),
       if (wide)
         const DecoratedBox(
           decoration: BoxDecoration(
