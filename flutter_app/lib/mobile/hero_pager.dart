@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/models/catalog.dart';
 import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../l10n/strings.dart';
+import '../playback/head_start.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
@@ -63,6 +66,19 @@ class HeroPager extends StatefulWidget {
 class _HeroPagerState extends State<HeroPager> {
   final _pages = PageController();
   int _page = 0;
+  Timer? _rest;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  /// For the title the viewer looks at, not those they swipe past.
+  void _prepare() {
+    _rest?.cancel();
+    _rest = Timer(const Duration(seconds: 1), () => HeadStart.title(widget.items[_page]));
+  }
 
   @override
   void didUpdateWidget(HeroPager old) {
@@ -73,6 +89,7 @@ class _HeroPagerState extends State<HeroPager> {
 
   @override
   void dispose() {
+    _rest?.cancel();
     _pages.dispose();
     super.dispose();
   }
@@ -89,7 +106,10 @@ class _HeroPagerState extends State<HeroPager> {
         PageView.builder(
           controller: _pages,
           itemCount: widget.items.length,
-          onPageChanged: (p) => setState(() => _page = p),
+          onPageChanged: (p) {
+            setState(() => _page = p);
+            _prepare();
+          },
           itemBuilder: (_, i) => _slide(widget.items[i], wide)),
         if (wide) ...[
           if (_page > 0) _arrow(Icons.chevron_left, Alignment.centerLeft, -1),

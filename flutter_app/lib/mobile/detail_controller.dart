@@ -243,6 +243,7 @@ class DetailController extends ChangeNotifier {
     notifyListeners();
     if (args.autoPlay && !started && error == null) playCurrent();
     if (error != null) return;
+    if (!args.autoPlay) if (_currentTarget case final t?) PlaybackSession.prepare(t);
     unawaited(_loadRelated());
     unawaited(_loadStanding());
   }
@@ -506,16 +507,18 @@ class DetailController extends ChangeNotifier {
     if (!busy) session.play(_episodeTarget(e, selectedSeason));
   }
 
+  PlaybackTarget? get _currentTarget => switch ((movie, selected)) {
+    (_, final e?) when series != null => _episodeTarget(e, selectedSeason),
+    (final m?, _) => PlaybackTarget(
+      contentId: m.id, contentType: 'movie', title: m.title, slug: m.slug,
+      posterUrl: m.posterUrl, backdropUrl: m.backdropUrl),
+    _ => null,
+  };
+
   void playCurrent() {
-    final m = movie;
-    if (series != null) {
-      if (selected case final e?) _playEpisode(e);
-    } else if (m != null) {
-      if (session.target?.contentId == m.id && session.error == null) return;
-      session.play(PlaybackTarget(
-        contentId: m.id, contentType: 'movie', title: m.title, slug: m.slug,
-        posterUrl: m.posterUrl, backdropUrl: m.backdropUrl));
-    }
+    final t = _currentTarget;
+    if (t == null || session.target?.contentId == t.contentId && session.error == null) return;
+    session.play(t);
   }
 
   int get _index => episodes.indexWhere((e) => e.id == selected?.id);

@@ -19,6 +19,7 @@ import '../downloads/download_item.dart';
 import '../downloads/download_store.dart';
 import '../l10n/strings.dart';
 import 'episode_browser.dart';
+import 'head_start.dart';
 
 /// Something the viewer asked to play.
 class PlaybackTarget {
@@ -102,6 +103,7 @@ class PlaybackSources {
     Future<EpisodeResponse?> Function(String slug, int season, int episode)? episodeDetail,
     Future<SubdlSearchResult> Function(SubdlQuery query)? searchSubdl,
     Future<SubtitleTrack?> Function(SubdlSubtitle sub)? downloadSubdl,
+    this.findSubtitle = _findSubtitle,
   }) : resolve = resolve ??
            ((t, countdown, verify, cancel) => IdlixRepository.instance.resolveStream(
              contentType: t.contentType,
@@ -122,6 +124,11 @@ class PlaybackSources {
   final Future<EpisodeResponse?> Function(String, int, int) episodeDetail;
   final Future<SubdlSearchResult> Function(SubdlQuery) searchSubdl;
   final Future<SubtitleTrack?> Function(SubdlSubtitle) downloadSubdl;
+  final Future<SubtitleTrack?> Function(PlaybackTarget, String language) findSubtitle;
+
+  static Future<SubtitleTrack?> _findSubtitle(PlaybackTarget t, String language) =>
+      SubdlRepository.instance.fetchForLanguage(
+        title: t.title, type: t.isEpisode ? 'tv' : 'movie', lang: language);
 }
 
 /// Resolves what to play and tracks its subtitles and next episode. The
@@ -139,6 +146,9 @@ class PlaybackSession extends ChangeNotifier {
   bool loading = false;
   bool offline = false;
   int countdown = 0;
+
+  /// What [countdown] started at.
+  int countdownFrom = 1;
   String? error;
   ResolvedPlayback? stream;
   int startPositionMs = 0;
@@ -201,6 +211,7 @@ class PlaybackSession extends ChangeNotifier {
     stream = null;
     next = null;
     nextDismissed = false;
+    _nextPrepared = false;
     subtitle = null;
     subdl._reset();
     startPositionMs = history.savedPosition(t.contentId);
@@ -232,6 +243,7 @@ class PlaybackSession extends ChangeNotifier {
         t,
         (seconds) {
           if (cancel.isCancelled) return;
+          if (countdown == 0 && seconds > 0) countdownFrom = seconds;
           countdown = seconds;
           notifyListeners();
         },
@@ -242,6 +254,7 @@ class PlaybackSession extends ChangeNotifier {
       if (cancel.isCancelled) return;
       startPositionMs = position;
       _ready(resolved);
+      unawaited(_addPreferredSubtitle(t, cancel));
     } on CancelledException {
       // Superseded by another title, or the player was closed.
     } catch (e) {
@@ -358,7 +371,9 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> _resolveNext(PlaybackTarget t, CancelToken cancel) async {
     NextEpisode? found;
     try {
-      found = await findNextEpisode(sources, t);
+      found = await findNextEpisode(sources, t, onSeries: (detail) {
+        if (!cancel.isCancelled) episodes.remember(t.slug!, detail);
+      });
     } catch (e) {
       debugPrint('Next episode lookup failed: $e');
     }
@@ -370,6 +385,20 @@ class PlaybackSession extends ChangeNotifier {
   Future<void> playNext() async {
     final n = next;
     if (n != null) await play(n.target);
+  }
+
+  bool _nextPrepared = false;
+
+  /// So that the next episode follows without another wait.
+  void prepareNext() {
+    final n = next?.target;
+    if (n == null || _nextPrepared) return;
+    _nextPrepared = true;
+    prepare(n);
+  }
+
+  static void prepare(PlaybackTarget t) {
+    if (_offlineCopy(t) == null) HeadStart.video(t.contentType, t.contentId);
   }
 
   void dismissNext() {
@@ -396,6 +425,25 @@ class PlaybackSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Looks elsewhere when the website has none in the viewer's language.
+  Future<void> _addPreferredSubtitle(PlaybackTarget t, CancelToken cancel) async {
+    final language = LocaleHelper.preferredLanguage;
+    if (stream!.subtitles.any((s) => s.lang.toLowerCase() == language)) return;
+    final before = activeSubtitle;
+    SubtitleTrack? found;
+    try {
+      found = await sources.findSubtitle(t, language);
+    } catch (e) {
+      debugPrint('No subtitle found: ${e.runtimeType}');
+    }
+    final s = stream;
+    if (cancel.isCancelled || found == null || s == null) return;
+    // The viewer may have chosen another one meanwhile.
+    if (activeSubtitle == before) return _addSubtitle(found);
+    stream = s.withSubtitles([...s.subtitles, found]);
+    notifyListeners();
+  }
+
   void _addSubtitle(SubtitleTrack track) {
     final s = stream;
     if (s == null) return;
@@ -415,10 +463,13 @@ class PlaybackSession extends ChangeNotifier {
 }
 
 /// The episode after [t], looking online first and then in the downloads.
-Future<NextEpisode?> findNextEpisode(PlaybackSources sources, PlaybackTarget t) async {
+Future<NextEpisode?> findNextEpisode(
+  PlaybackSources sources, PlaybackTarget t, {void Function(SeriesDetail)? onSeries,
+}) async {
   final slug = t.slug!;
   final detail = await sources.seriesDetail(slug);
   if (detail == null) return _nextOffline(t);
+  onSeries?.call(detail);
 
   NextEpisode make(Episode e, int season) => NextEpisode(
     episode: e,

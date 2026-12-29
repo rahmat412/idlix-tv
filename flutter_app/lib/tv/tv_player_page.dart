@@ -16,6 +16,7 @@ import '../playback/playback_session.dart';
 import '../playback/player_engine.dart';
 import '../playback/volume_boost.dart';
 import '../ui/app_colors.dart';
+import '../ui/starting_view.dart';
 import '../ui/subtitle_overlay.dart';
 import '../ui/verification_overlay.dart';
 import 'scrub.dart';
@@ -287,21 +288,14 @@ class _TvPlayerPageState extends State<TvPlayerPage> {
 
   List<Widget> _layers() {
     final s = S.current;
-    if (!_playable && _session.challenge != null) return [VerificationOverlay(_session)];
     if (_session.error != null) return [_error(s)];
     if (_session.loading || !_ready) {
+      final target = _session.target ?? widget.target;
       return [
-        Column(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
-          Text(_session.target?.title ?? widget.target.title, textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const Spinner(),
-          Text(
-            _session.stream == null && _session.countdown > 0
-                ? s.startingInSeconds(_session.countdown)
-                : s.loadingSecureStream,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AppColors.textMuted)),
-        ]),
+        StartingView(_session,
+          title: target.historyTitle ?? target.title, note: target.episodeTitle,
+          pictureUrl: target.backdropUrl),
+        if (_session.challenge != null) VerificationOverlay(_session),
       ];
     }
     return [
@@ -550,7 +544,7 @@ class _SeekBar extends StatelessWidget {
           })),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text(formatClock(shown), style: const TextStyle(fontSize: 12)),
-          Text(formatClock(durationMs),
+          Text('-${formatClock((durationMs - shown).clamp(0, durationMs))}',
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ]),
       ]));

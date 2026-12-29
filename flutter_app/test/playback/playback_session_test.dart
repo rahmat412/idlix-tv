@@ -25,6 +25,7 @@ PlaybackSources _sources({
   Future<ResolvedPlayback> Function(PlaybackTarget)? resolve,
   Future<SubdlSearchResult> Function(SubdlQuery)? search,
   Future<SubtitleTrack?> Function(SubdlSubtitle)? download,
+  Future<SubtitleTrack?> Function(PlaybackTarget, String)? find,
 }) => PlaybackSources(
   resolve: (t, _, _, _) =>
       resolve?.call(t) ?? Future.value(ResolvedPlayback(hlsMasterUrl: 'https://x/${t.contentId}')),
@@ -32,7 +33,8 @@ PlaybackSources _sources({
   episodeDetail: (_, season, _) async => EpisodeResponse(
     season: Season(seasonNumber: season, episodes: [Episode(id: 's${season}e1')])),
   searchSubdl: search ?? (_) async => const SubdlNotFound(),
-  downloadSubdl: download ?? (_) async => null);
+  downloadSubdl: download ?? (_) async => null,
+  findSubtitle: find ?? (_, _) async => null);
 
 void main() {
   setUp(resetStores);
@@ -115,6 +117,27 @@ void main() {
       expect(await renewal, isNull);
       expect(s.stream?.hlsMasterUrl, 'm2');
     });
+  });
+
+  test('a missing subtitle never holds up the video, nor replaces a choice', () async {
+    const french = SubtitleTrack(lang: 'fr', label: 'French', path: 'fr');
+    const found = SubtitleTrack(lang: 'xx', label: 'Found', path: 'found');
+    for (final choose in [false, true]) {
+      final late = Completer<SubtitleTrack?>();
+      final s = PlaybackSession(sources: _sources(
+        resolve: (_) async => const ResolvedPlayback(hlsMasterUrl: 'a', subtitles: [french]),
+        find: (_, _) => late.future));
+      addTearDown(s.dispose);
+      await s.play(_movie);
+      expect((s.loading, s.stream?.hlsMasterUrl, s.activeSubtitle), (false, 'a', french));
+      if (choose) s.selectSubtitle(null);
+      final id = s.streamId;
+      late.complete(found);
+      await Future<void>.delayed(Duration.zero);
+      expect(s.activeSubtitle, choose ? null : found);
+      expect(s.stream?.subtitles, unorderedEquals([french, found]));
+      expect(s.streamId, id);
+    }
   });
 
   test('failure is reported and retry recovers', () async {

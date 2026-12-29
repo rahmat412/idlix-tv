@@ -8,9 +8,14 @@ import '../core/store/player_appearance_store.dart';
 
 /// Draws cues at the viewer's chosen position, size and colours.
 class SubtitleOverlay extends StatelessWidget {
-  const SubtitleOverlay({super.key, required this.cues, required this.appearance});
+  const SubtitleOverlay({
+    super.key, required this.cues, required this.appearance, this.covered = 0,
+  });
   final List<SubtitleCue> cues;
   final PlayerAppearance appearance;
+
+  /// Height at the bottom that the controls take up.
+  final double covered;
 
   static List<SubtitleCue> get sample => [
     SubtitleCue(0, 1, '${S.current.subtitlePreviewSample1}\n${S.current.subtitlePreviewSample2}'),
@@ -26,7 +31,7 @@ class SubtitleOverlay extends StatelessWidget {
           for (final cue in CueRepositioner.apply(cues, appearance))
             Positioned.fill(
               child: CustomSingleChildLayout(
-                delegate: _CueLayout(cue),
+                delegate: _CueLayout(cue, covered),
                 child: _CueText(cue.text, fontSize, appearance),
               ),
             ),
@@ -37,8 +42,9 @@ class SubtitleOverlay extends StatelessWidget {
 }
 
 class _CueLayout extends SingleChildLayoutDelegate {
-  const _CueLayout(this.cue);
+  const _CueLayout(this.cue, this.covered);
   final PositionedCue cue;
+  final double covered;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints c) =>
@@ -49,11 +55,11 @@ class _CueLayout extends SingleChildLayoutDelegate {
     double keep(double v, double max) => v.clamp(0, max < 0 ? 0 : max);
     final x = size.width * cue.x - child.width / 2;
     final y = size.height * cue.y - (cue.anchorBottom ? child.height : 0);
-    return Offset(keep(x, size.width - child.width), keep(y, size.height - child.height));
+    return Offset(keep(x, size.width - child.width), keep(y, size.height - covered - child.height));
   }
 
   @override
-  bool shouldRelayout(_CueLayout old) => old.cue != cue;
+  bool shouldRelayout(_CueLayout old) => old.cue != cue || old.covered != covered;
 }
 
 class _CueText extends StatelessWidget {
@@ -93,15 +99,21 @@ class _CueText extends StatelessWidget {
 
 /// The overlay wired to a running player.
 class PlayerSubtitles extends StatelessWidget {
-  const PlayerSubtitles(this.engine, {super.key});
+  const PlayerSubtitles(this.engine, {super.key, this.covered = 0});
   final PlayerEngine engine;
+  final double covered;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([engine, engine.position, PlayerAppearanceStore.instance]),
-    builder: (_, _) => SubtitleOverlay(
-      cues: engine.cues.at(engine.position.value),
-      appearance: PlayerAppearanceStore.instance.value,
+    builder: (_, _) => TweenAnimationBuilder<double>(
+      tween: Tween(end: covered),
+      duration: const Duration(milliseconds: 200),
+      builder: (_, covered, _) => SubtitleOverlay(
+        cues: engine.cues.at(engine.position.value),
+        appearance: PlayerAppearanceStore.instance.value,
+        covered: covered,
+      ),
     ),
   );
 }

@@ -25,7 +25,7 @@ Future<void> showSendToTv(
   final url = engine.session.stream?.hlsMasterUrl;
   if (!TvSender.canSend(url)) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final sent = await showPlayerSheet<bool>(
+  final sent = await showPlayerPanel<bool>(
     context, (_) => _SendToTvForm(url: url!, title: title, send: send));
   if (sent != true) return;
   await engine.pause();

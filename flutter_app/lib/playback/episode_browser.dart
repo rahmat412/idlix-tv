@@ -39,6 +39,15 @@ class EpisodeBrowser extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Saves asking again when the list is opened.
+  void remember(String slug, SeriesDetail detail) {
+    if (_disposed || loading || slug == _slug && _detail != null) return;
+    _slug = slug;
+    _detail = detail;
+    _loaded.clear();
+    seasons = detail.seasons;
+  }
+
   /// Shows the season that is playing.
   Future<void> open() async {
     final target = _session.target;

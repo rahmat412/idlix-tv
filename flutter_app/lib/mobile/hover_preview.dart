@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -8,6 +9,7 @@ import '../core/repository/my_list.dart';
 import '../core/util/text.dart';
 import '../features/spotlight.dart';
 import '../l10n/strings.dart';
+import '../playback/head_start.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/spotlight_facts.dart';
@@ -71,6 +73,7 @@ class _HoverPreviewState extends State<HoverPreview> {
         : place(row.context).deflate(52).intersect(window);
     _room = Rect.fromLTRB(_room.left, 8, _room.right, window.bottom - 8);
     _portal.show();
+    unawaited(HeadStart.title(widget.item));
   }
 
   void _left() {

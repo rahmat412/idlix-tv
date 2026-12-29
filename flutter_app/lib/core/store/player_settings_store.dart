@@ -21,6 +21,9 @@ class PlayerSettingsStore extends ChangeNotifier {
 
   /// In percent of the video's own level.
   int volumeBoost = 100;
+
+  /// The app's own volume on a computer, from 0 to 1.
+  double volume = 1;
   bool backgroundPlayEnabled = true;
   bool pipButtonEnabled = true;
   bool matchRefreshRate = true;
@@ -33,6 +36,7 @@ class PlayerSettingsStore extends ChangeNotifier {
     autoHideDelayMs = snap(p.getInt('auto_hide_delay_ms') ?? 5000, autoHideOptionsMs);
     doubleTapIntervalSec = snap(p.getInt('double_tap_interval_sec') ?? 10, doubleTapOptionsSec);
     volumeBoost = snap(p.getInt('volume_boost') ?? 100, volumeBoostOptions);
+    volume = (p.getDouble('player_volume') ?? 1).clamp(0, 1);
     backgroundPlayEnabled = p.getBool('background_play_enabled') ?? true;
     pipButtonEnabled = p.getBool('pip_button_enabled') ?? true;
     matchRefreshRate = p.getBool('match_refresh_rate') ?? true;
@@ -80,6 +84,12 @@ class PlayerSettingsStore extends ChangeNotifier {
   void setVolumeBoost(int v) {
     volumeBoost = snap(v, volumeBoostOptions);
     Prefs.instance.setInt('volume_boost', volumeBoost);
+    notifyListeners();
+  }
+
+  void setVolume(double v) {
+    volume = v.clamp(0, 1);
+    Prefs.instance.setDouble('player_volume', volume);
     notifyListeners();
   }
 

@@ -297,6 +297,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     if (settled) _report();
+    if (settled && showNextCard) session.prepareNext();
     if (settled && v.isCompleted && !_ended) {
       _ended = true;
       saveProgress();
@@ -392,6 +393,13 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  double get volume => muted ? 0 : _settings.volume;
+
+  Future<void> setVolume(double v) {
+    _settings.setVolume(v);
+    return setMuted(false);
+  }
+
   Future<void> setVolumeBoost(int percent) async {
     final before = _settings.volumeBoost;
     _settings.setVolumeBoost(percent);
@@ -404,7 +412,7 @@ class PlayerEngine extends ChangeNotifier with WidgetsBindingObserver {
     final c = controller;
     if (c == null || !isReady) return;
     try {
-      await c.setVolume(muted ? 0 : 1);
+      await c.setVolume(volume);
       boostFailed = !await VolumeBoost.apply(c, _settings.volumeBoost);
     } catch (e) {
       debugPrint('Volume not applied: $e');

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +24,36 @@ Future<T?> showPlayerSheet<T>(BuildContext context, WidgetBuilder builder) =>
           child: builder(c)),
       ),
     );
+
+/// Computers. Tablets and phones are made for fingers, even with a mouse attached.
+bool get usesMouse => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
+  _ => false,
+};
+
+/// Over a video: a sheet for fingers, a small panel above the buttons for a mouse.
+Future<T?> showPlayerPanel<T>(BuildContext context, WidgetBuilder builder) {
+  if (!usesMouse) return showPlayerSheet(context, builder);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 120),
+    transitionBuilder: (_, shown, _, child) => FadeTransition(opacity: shown, child: child),
+    pageBuilder: (c, _, _) => Align(
+      alignment: Alignment.bottomRight,
+      child: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 16, 24, 112),
+        child: Material(
+          color: const Color(0xF2202024),
+          elevation: 16,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440, maxHeight: 520),
+            child: Padding(padding: const EdgeInsets.only(top: 8), child: builder(c)))))));
+}
 
 class SheetHeader extends StatelessWidget {
   const SheetHeader(this.text, {super.key});
@@ -71,7 +102,7 @@ Future<void> showPlayerOptions(
   var mode = aspect;
   final settings = PlayerSettingsStore.instance;
   final s = S.current;
-  return showPlayerSheet(
+  return showPlayerPanel(
     context,
     (_) => StatefulBuilder(
       builder: (context, setState) => ListenableBuilder(
@@ -199,7 +230,7 @@ extension on int {
 
 Future<void> showSpeedDialog(BuildContext context, PlayerEngine engine) {
   final s = S.current;
-  return showPlayerSheet(context, (context) => ListenableBuilder(
+  return showPlayerPanel(context, (context) => ListenableBuilder(
     listenable: engine,
     builder: (context, _) => ListView(
       shrinkWrap: true,
@@ -233,7 +264,7 @@ Future<void> showSpeedDialog(BuildContext context, PlayerEngine engine) {
 
 Future<void> showJumpToTime(BuildContext context, PlayerEngine engine) {
   final s = S.current;
-  return showPlayerSheet(context, (context) => Column(
+  return showPlayerPanel(context, (context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [

@@ -25,11 +25,11 @@ PlaybackTarget _playing(int season, int n) => PlaybackTarget(
 void main() {
   setUp(resetStores);
 
-  late int asked;
+  var asked = 0, askedForSeries = 0;
   SeriesDetail? detail;
   late Future<EpisodeResponse?> Function(int season) season;
   setUp(() {
-    asked = 0;
+    asked = askedForSeries = 0;
     detail = _show;
     season = (n) async => EpisodeResponse(
       season: Season(seasonNumber: n, episodes: [Episode(id: 's${n}e1')]));
@@ -38,7 +38,10 @@ void main() {
   Future<PlaybackSession> play(PlaybackTarget target) async {
     final session = PlaybackSession(sources: PlaybackSources(
       resolve: (t, _, _, _) async => ResolvedPlayback(hlsMasterUrl: 'https://x/${t.contentId}'),
-      seriesDetail: (_) async => detail,
+      seriesDetail: (_) async {
+        askedForSeries++;
+        return detail;
+      },
       episodeDetail: (_, n, _) {
         asked++;
         return season(n);
@@ -67,6 +70,13 @@ void main() {
     expect((target.contentId, target.season, target.episode), ('s1e2', 1, 2));
     expect((target.title, target.historyTitle), ('Show - S1E2: Two', 'Show'));
     expect(session.stream?.hlsMasterUrl, 'https://x/s1e2');
+  });
+
+  test('what was loaded for the next episode is used for the list', () async {
+    final session = await play(_playing(1, 1));
+    expect(session.episodes.seasons, isNotEmpty);
+    await session.episodes.open();
+    expect((listed(session), askedForSeries), ('s1e1 s1e2', 1));
   });
 
   test('a season is asked for once', () async {
