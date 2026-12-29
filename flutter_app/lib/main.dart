@@ -14,6 +14,7 @@ import 'core/store/auth_session_store.dart';
 import 'core/store/player_appearance_store.dart';
 import 'core/store/player_settings_store.dart';
 import 'core/store/prefs.dart';
+import 'core/store/recent_searches.dart';
 import 'core/store/watch_history_store.dart';
 import 'core/update/update_manager.dart';
 import 'downloads/download_manager.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
   PlayerSettingsStore.instance.load();
   PlayerAppearanceStore.instance.load();
   WatchHistoryStore.instance.load();
+  RecentSearches.instance.load();
   WatchHistorySync.instance.start();
   MyList.instance.start();
   if (!AppInfo.isTv) {

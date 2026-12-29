@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/catalog_feed.dart';
 import '../features/site_home.dart';
 import '../l10n/strings.dart';
+import '../mobile/media_widgets.dart' show Spinner;
 import '../ui/endless.dart';
 import 'tv_media.dart';
 import 'tv_widgets.dart';
@@ -43,29 +44,49 @@ class _TvListingPageState extends State<TvListingPage> {
           padding: const EdgeInsets.fromLTRB(28, 24, 28, 12),
           child: Text(widget.listing.title,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
-        Expanded(child: Endless(_feed, builder: _body)),
+        Expanded(
+          child: TvEndlessPosters(_feed,
+            autofocus: true, padding: const EdgeInsets.fromLTRB(28, 4, 28, 28))),
       ])));
+}
+
+const tvPosterGrid = SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 150, mainAxisExtent: 205, crossAxisSpacing: 14, mainAxisSpacing: 14);
+
+/// A grid of posters that grows while scrolling.
+class TvEndlessPosters extends StatelessWidget {
+  const TvEndlessPosters(
+    this.feed, {super.key, required this.padding, this.autofocus = false, this.whenEmpty});
+  final CatalogFeed feed;
+  final EdgeInsets padding;
+  final bool autofocus;
+
+  /// Says that finding nothing is not a failure.
+  final String? whenEmpty;
+
+  @override
+  Widget build(BuildContext context) => Endless(feed, builder: _body);
 
   Widget _body(BuildContext context, ScrollController scroll) {
     final s = S.current;
-    if (_feed.items.isEmpty) {
-      if (_feed.loading) return const TvLoading();
+    if (feed.items.isEmpty) {
+      if (feed.loading) return autofocus ? const TvLoading() : const Spinner();
+      if (feed.error == null && whenEmpty != null) return Center(child: Text(whenEmpty!));
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, spacing: 16, children: [
-          Text(_feed.error ?? s.failedLoadRecommendations),
+          Text(feed.error ?? s.failedLoadRecommendations),
           TvButton(
-            label: s.retry, icon: Icons.refresh, autofocus: true,
-            style: TvButtonStyle.primary, onPressed: _feed.refresh),
+            label: s.retry, icon: Icons.refresh, autofocus: autofocus,
+            style: TvButtonStyle.primary, onPressed: feed.refresh),
         ]));
     }
     return GridView.builder(
       controller: scroll,
-      padding: const EdgeInsets.fromLTRB(28, 4, 28, 28),
+      padding: padding,
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150, mainAxisExtent: 205, crossAxisSpacing: 14, mainAxisSpacing: 14),
-      itemCount: _feed.items.length,
+      gridDelegate: tvPosterGrid,
+      itemCount: feed.items.length,
       itemBuilder: (_, i) => TvPosterCard(
-        _feed.items[i], width: null, height: null, showType: true, autofocus: i == 0));
+        feed.items[i], width: null, height: null, showType: true, autofocus: autofocus && i == 0));
   }
 }

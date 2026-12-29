@@ -3,30 +3,33 @@ import 'dart:async';
 import 'package:filter_player/filter_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:idlix/mobile/listing_page.dart';
-import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/auth.dart';
+import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/repository/watch_history_sync.dart';
 import 'package:idlix/core/store/auth_session_store.dart';
+import 'package:idlix/core/store/recent_searches.dart';
 import 'package:idlix/core/store/watch_history_store.dart';
-import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/search_start.dart';
 import 'package:idlix/features/site_home.dart';
+import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/account_page.dart';
 import 'package:idlix/mobile/catalog_page.dart';
 import 'package:idlix/mobile/detail_controller.dart';
 import 'package:idlix/mobile/detail_page.dart';
+import 'package:idlix/mobile/filter_sheet.dart';
 import 'package:idlix/mobile/hero_pager.dart';
 import 'package:idlix/mobile/home_page.dart';
 import 'package:idlix/mobile/library_page.dart';
+import 'package:idlix/mobile/listing_page.dart';
 import 'package:idlix/mobile/media_widgets.dart';
 import 'package:idlix/mobile/search_page.dart';
 import 'package:idlix/mobile/settings_page.dart';
+import 'package:idlix/ui/app_colors.dart';
 import 'package:idlix/ui/ranked.dart';
 import 'package:idlix/ui/tile_art.dart';
 import 'package:idlix/ui/watched_mark.dart';
-import 'package:idlix/ui/app_colors.dart';
 
 import '../fake_my_list_api.dart';
 import '../fake_progress_api.dart';
@@ -53,6 +56,9 @@ HomeFeed _feed({bool fail = false}) => HomeFeed(
       fail ? throw StateError('offline') : MediaPage(items: titles('m', 8)),
   series: ({int page = 1, String? sort, String? genre}) async =>
       fail ? throw StateError('offline') : MediaPage(items: titles('s', 8, type: 'tv_series')));
+
+SearchPage _search(SearchRepository site) => SearchPage(
+  feed: SearchFeed(search: (q) async => titles(q, 4)), start: SearchStart(repository: site));
 
 void main() {
   setUp(resetStores);
@@ -401,11 +407,72 @@ void main() {
   });
 
   testWidgets('search: a popular term fills the grid', (t) async {
-    await _pump(t, SearchPage(feed: SearchFeed(search: (q) async => titles(q, 4))));
-    await t.tap(find.text('Batman'));
+    await _pump(t, _search(SearchRepository()));
+    await t.tap(find.text('dune'));
     await t.pump(SearchFeed.debounce);
     await t.pump();
     expect(find.byType(PosterCard), findsNWidgets(4));
+    expect(RecentSearches.instance.value, ['dune']);
+  });
+
+  testWidgets('search: recent searches can be repeated and removed', (t) async {
+    for (final term in ['one', 'two', 'three']) {
+      RecentSearches.instance.add(term);
+    }
+    await _pump(t, _search(SearchRepository()));
+    await t.tap(find.byTooltip(S.current.delete).first);
+    await t.pump();
+    expect(RecentSearches.instance.value, ['two', 'one']);
+    await t.tap(find.text('one'));
+    await t.pump(SearchFeed.debounce);
+    await t.pump();
+    expect(find.byType(PosterCard), findsNWidgets(4));
+    await t.tap(find.byIcon(Icons.close));
+    await t.pump();
+    expect(RecentSearches.instance.value, ['one', 'two']);
+    await t.tap(find.text(S.current.clearAll));
+    await t.pump();
+    expect(find.text(S.current.recentSearches), findsNothing);
+  });
+
+  testWidgets('search: filters show matching titles until they are reset', (t) async {
+    final site = SearchRepository();
+    await _pump(t, _search(site));
+    Future<void> choose(TitleFilter filter, String value) async {
+      await t.tap(find.text(filter.label));
+      await t.pumpAndSettle();
+      await t.tap(find.text(value));
+      await t.pumpAndSettle();
+    }
+    await choose(TitleFilter.year, '2024');
+    expect(find.byType(PosterCard), findsNWidgets(3));
+    site.found = 0;
+    await choose(TitleFilter.country, 'South Korea');
+    expect(site.browsed, ['popular 2024 null null', 'popular 2024 KR null']);
+    expect(find.text(S.current.noTitlesMatch), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'bat');
+    await t.pump(SearchFeed.debounce);
+    await t.pump();
+    expect(find.byType(FilterChips), findsNothing);
+    await t.enterText(find.byType(TextField), '');
+    await t.pumpAndSettle();
+    expect(find.text('2024'), findsOneWidget);
+    await t.tap(find.byTooltip(S.current.resetFilters));
+    await t.pumpAndSettle();
+    expect(find.text('dune'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('search: a filter that did not load can be tried again', (t) async {
+    final site = SearchRepository()..failing = true;
+    await _pump(t, _search(site));
+    await t.tap(find.text(S.current.network));
+    await t.pumpAndSettle();
+    expect(find.text('HBO'), findsNothing);
+    site.failing = false;
+    await t.tap(find.text(S.current.retry));
+    await t.pumpAndSettle();
+    expect(find.text('HBO'), findsOneWidget);
   });
 
   testWidgets('library: clearing the account says so, and keeps all when it fails', (t) async {

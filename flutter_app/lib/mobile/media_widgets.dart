@@ -86,10 +86,13 @@ class PosterCard extends StatelessWidget {
 
 /// Three across on a phone, more on a tablet.
 class PosterGrid extends StatelessWidget {
-  const PosterGrid(this.items, {super.key, this.controller, this.footer});
+  const PosterGrid(this.items, {super.key, this.controller, this.footer, this.onLeave});
   final List<MediaItem> items;
   final ScrollController? controller;
   final Widget? footer;
+
+  /// Called before a title opens.
+  final VoidCallback? onLeave;
 
   @override
   Widget build(BuildContext context) => CustomScrollView(
@@ -108,7 +111,7 @@ class PosterGrid extends StatelessWidget {
               crossAxisCount: columns, crossAxisSpacing: gap, mainAxisSpacing: 14,
               mainAxisExtent:
                   width * 1.5 + 8 + MediaQuery.textScalerOf(context).scale(12) * 1.5),
-            itemBuilder: (_, i) => PosterCard(items[i]));
+            itemBuilder: (_, i) => PosterCard(items[i], onLeave: onLeave));
         }),
       ),
       if (footer != null) SliverToBoxAdapter(child: footer),

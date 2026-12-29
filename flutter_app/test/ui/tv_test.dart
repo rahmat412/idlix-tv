@@ -3,20 +3,22 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:idlix/tv/tv_comments_page.dart';
-import 'package:idlix/tv/tv_listing_page.dart';
-import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/models/catalog.dart';
+import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/models/player_appearance.dart';
 import 'package:idlix/core/repository/my_list.dart';
 import 'package:idlix/core/store/player_appearance_store.dart';
+import 'package:idlix/core/store/recent_searches.dart';
 import 'package:idlix/features/catalog_feed.dart';
 import 'package:idlix/features/home_feed.dart';
+import 'package:idlix/features/search_start.dart';
 import 'package:idlix/features/site_home.dart';
-import 'package:idlix/tv/tv_appearance.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/detail_controller.dart';
+import 'package:idlix/tv/tv_appearance.dart';
+import 'package:idlix/tv/tv_comments_page.dart';
 import 'package:idlix/tv/tv_detail_page.dart';
+import 'package:idlix/tv/tv_listing_page.dart';
 import 'package:idlix/tv/tv_media.dart';
 import 'package:idlix/tv/tv_search_page.dart';
 import 'package:idlix/tv/tv_settings_page.dart';
@@ -57,6 +59,9 @@ HomeFeed _feed() => HomeFeed(
   const [FeedRow('First', false), FeedRow('Second', false, genre: 'action')],
   movies: ({int page = 1, String? sort, String? genre}) async =>
       MediaPage(items: titles(genre ?? 'm', 12)));
+
+Widget _search(SearchRepository site) => Scaffold(body: TvLineTraversal(child: TvSearchPage(
+  feed: SearchFeed(search: (q) async => titles(q, 3)), start: SearchStart(repository: site))));
 
 void main() {
   setUp(resetStores);
@@ -341,19 +346,91 @@ void main() {
   });
 
   testWidgets('search: down leaves the field, OK on a tag searches', (t) async {
-    await _pumpTv(t, Scaffold(body: TvSearchPage(
-      feed: SearchFeed(search: (q) async => titles(q, 3)))));
+    await _pumpTv(t, _search(SearchRepository()));
     expect(FocusManager.instance.primaryFocus?.context?.widget, isNot(isA<TvButton>()));
     await _press(t, _down);
-    expect(_focused<TvButton>()?.label, 'Batman');
+    expect(_focused<TvButton>()?.label, S.current.year);
+    await _press(t, _down);
+    expect(_focused<TvButton>()?.label, '1. harry potter');
     await _press(t, _ok);
     await t.pump(SearchFeed.debounce);
     await t.pump();
     expect(find.byType(TvPosterCard), findsNWidgets(3));
     await _press(t, _up);
     await _press(t, _down);
-    expect(_focused<TvPosterCard>()?.item.id, 'Batman1');
+    expect(_focused<TvPosterCard>()?.item.id, 'harry potter1');
+    expect(RecentSearches.instance.value, ['harry potter']);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('search: the remote picks filters and never loses its place', (t) async {
+    final site = SearchRepository();
+    await _pumpTv(t, _search(site));
+    await _press(t, _down);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, S.current.filterAll);
+    await _press(t, _down, 12);
+    expect(_focused<TvButton>()?.label, '1979');
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(site.browsed, ['popular 1979 null null']);
+    expect(_focused<TvButton>()?.label, '1979');
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, '1979');
+    expect(find.byType(Dialog), findsOneWidget);
+    await _press(t, LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    await _press(t, _down);
+    expect(_focused<TvPosterCard>()?.item.id, 'Match1');
+    await _press(t, _up);
+    await _press(t, _right, 3);
+    expect(_focused<TvButton>()?.label, S.current.resetFilters);
+    await _press(t, _ok);
+    expect(_focused<TvButton>()?.label, S.current.year);
+    expect(t.takeException(), isNull);
+  });
+
+  for (final speed in [0, 150, 400]) {
+    testWidgets('search: hidden titles never take the focus, $speed ms per press', (t) async {
+      await _pumpTv(t, _search(SearchRepository()..found = 40));
+      Future<void> press(LogicalKeyboardKey key) async {
+        await t.sendKeyEvent(key);
+        for (var ms = 0; ms <= speed; ms += 16) {
+          await t.pump(const Duration(milliseconds: 16));
+        }
+      }
+      await press(_down);
+      await press(_ok);
+      await t.pumpAndSettle();
+      await press(_down);
+      await press(_ok);
+      await t.pumpAndSettle();
+      final path = <String?>[];
+      for (final key in [
+        _down, _down, _down, _up, _up, _up, _right, _right, _down, _down, _up, _left, _up,
+      ]) {
+        await press(key);
+        path.add(_focused<TvPosterCard>()?.item.id ?? _focused<TvButton>()?.label);
+      }
+      expect(path, [
+        'Match1', 'Match7', 'Match13', 'Match7', 'Match1', '2023', S.current.countryFilter,
+        S.current.network, 'Match3', 'Match9', 'Match3', 'Match2', S.current.countryFilter,
+      ]);
+    });
+  }
+
+  testWidgets('search: clearing recent searches keeps the focus on the page', (t) async {
+    RecentSearches.instance.add('old');
+    await _pumpTv(t, _search(SearchRepository()));
+    await _press(t, _down, 2);
+    expect(_focused<TvButton>()?.label, 'old');
+    await _press(t, _right);
+    await _press(t, _ok);
+    expect(RecentSearches.instance.value, isEmpty);
+    expect(_focused<TvButton>()?.label, S.current.year);
   });
 
   testWidgets('position editor: arrows move, OK saves', (t) async {

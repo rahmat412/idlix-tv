@@ -71,9 +71,12 @@ class TvMyListButton extends StatelessWidget {
 class TvPosterCard extends StatelessWidget {
   const TvPosterCard(this.item, {
     super.key, this.width = 135, this.height = 200, this.showType = false, this.focusNode,
-    this.autofocus = false,
+    this.autofocus = false, this.onLeave,
   });
   final MediaItem item;
+
+  /// Called before the title opens.
+  final VoidCallback? onLeave;
   final double? width, height;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -87,7 +90,10 @@ class TvPosterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TvCard(
     width: width, height: height, focusNode: focusNode, autofocus: autofocus,
-    onPressed: () => openTvDetail(context, item),
+    onPressed: () {
+      onLeave?.call();
+      openTvDetail(context, item);
+    },
     child: Stack(fit: StackFit.expand, children: [
       NetImage(item.posterUrl),
       _scrim,

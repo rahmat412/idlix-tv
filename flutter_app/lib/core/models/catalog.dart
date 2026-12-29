@@ -196,6 +196,12 @@ class MediaPage {
   final int page, totalPages;
 }
 
+/// One value of a filter, as the website knows it and as the viewer reads it.
+class FilterChoice {
+  const FilterChoice(this.value, this.label);
+  final String value, label;
+}
+
 /// How often people saved or shared a title.
 class TitleCounts {
   const TitleCounts({this.saved = 0, this.favourites = 0, this.shares = 0});
