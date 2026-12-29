@@ -46,6 +46,7 @@ Future<void> main() async {
   RecentSearches.instance.load();
   WatchHistorySync.instance.start();
   MyList.instance.start();
+  Favourites.instance.start();
   Notifications.instance.start();
   if (!AppInfo.isTv) {
     await DownloadStore.instance.load();

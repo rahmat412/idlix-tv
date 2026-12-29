@@ -354,6 +354,14 @@ class S {
       ? historyNotChanged
       : _t('My List is full ($limit titles). Remove one to add another.', 'Daftar Saya penuh ($limit judul). Hapus satu untuk menambah lagi.');
   String get inMyList => _t('In My List', 'Di Daftar Saya');
+  String get favourites => _t('Favourites', 'Favorit');
+  String get favourite => _t('Favourite', 'Favorit');
+  String get inFavourites => _t('In Favourites', 'Di Favorit');
+  String get favouritesNotChangedTitle =>
+      _t('Your favourites were not changed', 'Favorit tidak berubah');
+  String favouritesNotChanged(int? limit) => limit == null
+      ? historyNotChanged
+      : _t('Your favourites are full ($limit titles). Remove one to add another.', 'Favorit penuh ($limit judul). Hapus satu untuk menambah lagi.');
   String get share => _t('Share', 'Bagikan');
   String shareMovieText(Object a1, Object a2) => _t('Watch $a1 on IDLIX: $a2', 'Tonton $a1 di IDLIX: $a2');
   String get filterAll => _t('All', 'Semua');

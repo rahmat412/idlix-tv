@@ -157,6 +157,17 @@ void main() {
     expect(api.lists, 3);
   });
 
+  test('Favourites and My List are kept apart', () async {
+    final favourites = Favourites(api: FakeMyListApi())..start();
+    addTearDown(favourites.dispose);
+    await favourites.toggle(_film);
+    await list.toggle(_show);
+    final again = Favourites(api: FakeMyListApi())..start();
+    addTearDown(again.dispose);
+    expect([for (final m in again.value) m.slug], ['film-2026']);
+    expect(slugs(), ['show']);
+  });
+
   test('speaks to the server as the website does', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requests = <String>[];
@@ -210,6 +221,25 @@ void main() {
       'DELETE /api/watchlist {"contentType":"tv_series","tvSeriesId":"s"}',
       'DELETE /api/watchlist {"contentType":"tv_series","tvSeriesId":"s"}',
       'POST /api/watchlist {"contentType":"movie","movieId":"f"}',
+    ]);
+
+    requests.clear();
+    answers.addAll([
+      (200, {'data': <Object>[], 'page': 1, 'total': 0, 'totalPages': 0}),
+      (200, {'isFavourite': true, 'favouriteCount': 3, 'revision': 1, 'evicted': {'contentId': 'x'}}),
+      (200, {'isFavourite': false, 'favouriteCount': 2, 'revision': 2}),
+      (403, {'error': 'Full', 'code': 'LIST_FULL', 'list': 'favourites', 'limit': 50}),
+    ]);
+    const favourites = MyListApi.favourites();
+    expect(await favourites.list('Some One'), isEmpty);
+    expect(await favourites.save(_film, saved: true), isTrue);
+    expect(await favourites.save(_show, saved: false), isFalse);
+    await expectLater(favourites.save(_show, saved: true), throwsA(isA<ListFullException>()));
+    expect(requests, [
+      'GET /api/users/some%20one/favourites?page=1&limit=24',
+      'POST /api/watchlist/favourite {"movieId":"f"}',
+      'DELETE /api/watchlist/favourite {"tvSeriesId":"s"}',
+      'POST /api/watchlist/favourite {"tvSeriesId":"s"}',
     ]);
   });
 }

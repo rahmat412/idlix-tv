@@ -16,15 +16,27 @@ class MyListFailure {
   final int? limit;
 }
 
-/// Titles saved for later, newest first. A signed-in account has its own list,
-/// a copy of what the server knows. Guests share the device's.
-class MyList extends ValueNotifier<List<MediaItem>> {
-  MyList({this.api = const MyListApi(), this.now = DateTime.now}) : super(const []);
+/// Titles saved for later.
+class MyList extends SavedTitles {
+  MyList({super.api = const MyListApi(), super.now}) : super('my_list_json');
 
   /// Replaced in tests.
   static MyList instance = MyList();
+}
 
-  static const _deviceKey = 'my_list_json';
+class Favourites extends SavedTitles {
+  Favourites({super.api = const MyListApi.favourites(), super.now}) : super('favourites_json');
+
+  /// Replaced in tests.
+  static Favourites instance = Favourites();
+}
+
+/// Titles somebody picked, newest first. A signed-in account has its own list,
+/// a copy of what the server knows. Guests share the device's.
+abstract class SavedTitles extends ValueNotifier<List<MediaItem>> {
+  SavedTitles(this._deviceKey, {required this.api, this.now = DateTime.now}) : super(const []);
+
+  final String _deviceKey;
   static const _maxAge = Duration(seconds: 30);
 
   final MyListApi api;
@@ -110,7 +122,7 @@ class MyList extends ValueNotifier<List<MediaItem>> {
         return;
       }
     } catch (e) {
-      debugPrint('My List not loaded: ${e.runtimeType}');
+      debugPrint('$runtimeType not loaded: ${e.runtimeType}');
     }
   }
 
@@ -136,7 +148,7 @@ class MyList extends ValueNotifier<List<MediaItem>> {
       if (othersRemoved) _refreshedAt = null;
       return null;
     } catch (e) {
-      debugPrint('My List not changed: ${e.runtimeType}');
+      debugPrint('$runtimeType not changed: ${e.runtimeType}');
       if (id == _account) _put(before ?? title, before == null ? null : index);
       return MyListFailure(e is ListFullException ? e.limit : null);
     } finally {

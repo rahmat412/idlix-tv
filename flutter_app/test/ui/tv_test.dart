@@ -176,7 +176,7 @@ void main() {
     final api = FakeMyListApi();
     useMyList(api);
     await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
-        ? TvFeedPage(const [], myList: MyList.instance, feed: HomeFeed(
+        ? TvFeedPage(const [], saved: [MyList.instance], feed: HomeFeed(
             [FeedRow.of('Top', () async => titles('Best', 10), ranked: true)],
             site: () async => SiteHome(featured: titles('Star', 1))))
         : const SizedBox()));
@@ -230,9 +230,9 @@ void main() {
 
   testWidgets('home: My List can be reached, and used after its last title is gone', (t) async {
     final api = FakeMyListApi()..titles = titles('Saved', 1);
-    useMyList(api);
+    useMyList(api, favourites: FakeMyListApi()..titles = titles('Loved', 1));
     await _pumpTv(t, TvShell(pageBuilder: (tab) => tab == TvTab.home
-        ? TvFeedPage(const [], feed: _feed(), myList: MyList.instance)
+        ? TvFeedPage(const [], feed: _feed(), saved: [MyList.instance, Favourites.instance])
         : const SizedBox()));
     await t.pumpAndSettle();
     await _press(t, _down);
@@ -240,6 +240,7 @@ void main() {
     await MyList.instance.toggle(MyList.instance.value.single);
     await t.pumpAndSettle();
     expect(find.widgetWithText(TvRow, S.current.myList), findsNothing);
+    expect(find.widgetWithText(TvRow, S.current.favourites), findsOneWidget);
     await _press(t, _down);
     expect(_focused<TvPosterCard>() ?? _focused<TvButton>(), isNotNull);
     expect(t.takeException(), isNull);
@@ -273,7 +274,7 @@ void main() {
     await opens('Drama', 'Genre drama 1');
     await _press(t, _down, 2);
     expect(_focused<TvButton>()?.label, startsWith(s.resume));
-    await _press(t, _right, 2);
+    await _press(t, _right, 3);
     expect(_focused<TvButton>()?.label, s.trailer);
     await _press(t, _ok);
     await t.pumpAndSettle();
@@ -376,6 +377,28 @@ void main() {
     await _press(t, _ok);
     await t.pumpAndSettle();
     expect(_focused<TvButton>()?.label, S.current.myList);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('detail: Favourite follows My List and keeps its own titles', (t) async {
+    final api = FakeMyListApi(), favourites = FakeMyListApi();
+    useMyList(api, favourites: favourites);
+    await _pumpTv(t, TvDetailPage(
+      const DetailArgs(contentType: 'movie', slug: 'film'),
+      controller: DetailController(
+        const DetailArgs(contentType: 'movie', slug: 'film'), repository: FilmRepository())));
+    await _press(t, _right, 2);
+    expect(_focused<TvButton>()?.label, S.current.favourite);
+    await _press(t, _ok);
+    expect(_focused<TvButton>()?.label, S.current.inFavourites);
+    expect(favourites.sent, ['+f']);
+    expect(api.sent, isEmpty);
+    favourites.failing = true;
+    await _press(t, _ok);
+    expect(find.text(S.current.favouritesNotChangedTitle), findsOneWidget);
+    await _press(t, _ok);
+    await t.pumpAndSettle();
+    expect(_focused<TvButton>()?.label, S.current.inFavourites);
     expect(t.takeException(), isNull);
   });
 

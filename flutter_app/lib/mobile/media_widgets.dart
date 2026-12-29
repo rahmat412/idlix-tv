@@ -11,6 +11,7 @@ import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
+import '../ui/saved_titles_look.dart';
 import '../ui/tile_art.dart';
 import 'card_row.dart';
 import 'detail_controller.dart';
@@ -21,11 +22,11 @@ import 'listing_page.dart';
 void openDetail(BuildContext context, DetailArgs args) =>
     Navigator.of(context, rootNavigator: true).push(DetailPage.route(args));
 
-Future<void> toggleMyList(BuildContext context, MediaItem title) async {
-  final failure = await MyList.instance.toggle(title);
+Future<void> toggleSaved(BuildContext context, SavedTitles list, MediaItem title) async {
+  final failure = await list.toggle(title);
   if (failure == null || !context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(S.current.myListNotChanged(failure.limit))));
+    SnackBar(content: Text(list.notChanged(failure))));
 }
 
 class PosterCard extends StatelessWidget {

@@ -15,6 +15,7 @@ import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
 import '../ui/placeholders.dart';
 import '../ui/ranked.dart';
+import '../ui/saved_titles_look.dart';
 import '../ui/tile_art.dart';
 import 'tv_detail_page.dart';
 import 'tv_listing_page.dart';
@@ -43,28 +44,28 @@ const _scrim = DecoratedBox(
       begin: Alignment.center, end: Alignment.bottomCenter,
       colors: [Colors.transparent, Color(0xEE141414)])));
 
-class TvMyListButton extends StatelessWidget {
-  const TvMyListButton(this.item, {super.key, this.autofocus = false});
+class TvSaveButton extends StatelessWidget {
+  const TvSaveButton(this.list, this.item, {super.key, this.autofocus = false});
+  final SavedTitles list;
   final MediaItem item;
   final bool autofocus;
 
   Future<void> _toggle(BuildContext context) async {
-    final failure = await MyList.instance.toggle(item);
+    final failure = await list.toggle(item);
     if (failure == null || !context.mounted) return;
-    final s = S.current;
     await showTvDialog<void>(context,
-      title: s.myListNotChangedTitle, message: s.myListNotChanged(failure.limit),
-      actions: [(s.back, null)]);
+      title: list.notChangedTitle, message: list.notChanged(failure),
+      actions: [(S.current.back, null)]);
   }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: MyList.instance,
+    valueListenable: list,
     builder: (context, _, _) {
-      final listed = MyList.instance.contains(item);
+      final saved = list.contains(item);
       return TvButton(
-        label: listed ? S.current.inMyList : S.current.myList,
-        icon: listed ? Icons.check : Icons.add,
+        label: list.label(saved: saved),
+        icon: list.icon(saved: saved),
         autofocus: autofocus, onPressed: () => _toggle(context));
     });
 }
@@ -200,7 +201,7 @@ class _BannerButtons extends StatelessWidget {
               contentId: item.id, contentType: 'movie', title: item.title,
               slug: item.slug, posterUrl: item.posterUrl,
               backdropUrl: item.backdropUrl))),
-    TvMyListButton(item),
+    TvSaveButton(MyList.instance, item),
     TvButton(
       label: S.current.moreInfo, icon: Icons.info_outline,
       onPressed: () => openTvDetail(context, item)),
@@ -251,7 +252,8 @@ class _Placeholders extends StatelessWidget {
 /// Banner plus rows: Home, Movies and Series.
 class TvFeedPage extends StatefulWidget {
   const TvFeedPage(
-    this.rows, {super.key, this.feed, this.site, this.history, this.myList, this.spotlight});
+    this.rows, {super.key, this.feed, this.site, this.history, this.saved = const [],
+    this.spotlight});
   final List<FeedRow> rows;
   final HomeFeed? feed;
   final Future<SiteHome> Function()? site;
@@ -260,7 +262,7 @@ class TvFeedPage extends StatefulWidget {
 
   /// Shown under the banner on Home.
   final ValueNotifier<List<WatchHistoryItem>>? history;
-  final ValueNotifier<List<MediaItem>>? myList;
+  final List<SavedTitles> saved;
 
   @override
   State<TvFeedPage> createState() => _TvFeedPageState();
@@ -294,7 +296,7 @@ class _TvFeedPageState extends State<TvFeedPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_feed, widget.history, widget.myList]),
+    listenable: Listenable.merge([_feed, widget.history, ...widget.saved]),
     builder: (context, _) {
       final s = S.current;
       if (_feed.isEmpty && _feed.loading) {
@@ -303,7 +305,6 @@ class _TvFeedPageState extends State<TvFeedPage> {
       final history = [
         for (final i in widget.history?.value ?? const <WatchHistoryItem>[]) if (i.isUnfinished) i,
       ];
-      final myList = widget.myList?.value ?? const <MediaItem>[];
       final rows = ListView(
         padding: const EdgeInsets.only(bottom: 56),
         // Rows above and below must exist for the D-pad to reach them.
@@ -325,9 +326,9 @@ class _TvFeedPageState extends State<TvFeedPage> {
                   TvHistoryCard(i, key: ValueKey(i.contentId),
                     onFocused: () => _spotlight.show(Spotlight.history(i))),
               ]),
-            if (myList.isNotEmpty)
-              TvRow(title: s.myList, height: 212, children: [
-                for (final m in myList) _poster(m, key: ValueKey((m.isSeries, m.slug))),
+            for (final list in widget.saved) if (list.value.isNotEmpty)
+              TvRow(title: list.title, height: 212, children: [
+                for (final m in list.value) _poster(m, key: ValueKey((m.isSeries, m.slug))),
               ]),
             for (final row in _feed.content)
               TvRow(title: row.title, height: row.tiles.isEmpty ? 212 : 122, children: [

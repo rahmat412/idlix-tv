@@ -84,7 +84,10 @@ class _TvShellState extends State<TvShell> {
       _visited.add(t);
     });
     if (t == TvTab.home || t == TvTab.history) WatchHistorySync.instance.refresh();
-    if (t == TvTab.home) MyList.instance.refresh();
+    if (t == TvTab.home) {
+      MyList.instance.refresh();
+      Favourites.instance.refresh();
+    }
     if (t == TvTab.account) Notifications.instance.refresh();
     _nodes[t]!.requestFocus();
   }
@@ -97,7 +100,7 @@ class _TvShellState extends State<TvShell> {
 
   Widget _page(TvTab t) => widget.pageBuilder?.call(t) ?? switch (t) {
     TvTab.home => TvFeedPage(tvHomeRows(), site: SiteHome.load,
-      history: WatchHistoryStore.instance, myList: MyList.instance),
+      history: WatchHistoryStore.instance, saved: [MyList.instance, Favourites.instance]),
     TvTab.search => const TvSearchPage(),
     TvTab.history => TvHistoryPage(onExplore: () => _select(TvTab.home)),
     TvTab.movies => TvFeedPage(tvMovieRows()),

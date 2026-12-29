@@ -12,6 +12,7 @@ import '../l10n/strings.dart';
 import '../playback/head_start.dart';
 import '../ui/app_colors.dart';
 import '../ui/net_image.dart';
+import '../ui/saved_titles_look.dart';
 import '../ui/spotlight_facts.dart';
 import '../ui/title_logo.dart';
 import 'detail_controller.dart';
@@ -236,19 +237,21 @@ class _Preview extends StatelessWidget {
   Widget _buttons(BuildContext context) {
     final s = S.current;
     return Row(spacing: 8, children: [
-      FilledButton.icon(
-        onPressed: () => onOpen(play: true),
-        icon: const Icon(Icons.play_arrow), label: Text(s.play)),
-      ValueListenableBuilder(
-        valueListenable: MyList.instance,
-        builder: (_, _, _) {
-          final listed = MyList.instance.contains(item);
-          return IconButton.outlined(
-            tooltip: listed ? s.inMyList : s.myList,
-            onPressed: () => toggleMyList(context, item),
-            icon: Icon(listed ? Icons.check : Icons.add));
-        }),
-      const Spacer(),
+      Expanded(
+        child: FilledButton.icon(
+          onPressed: () => onOpen(play: true),
+          icon: const Icon(Icons.play_arrow),
+          label: Text(s.play, maxLines: 1, overflow: TextOverflow.ellipsis))),
+      for (final list in [MyList.instance, Favourites.instance])
+        ValueListenableBuilder(
+          valueListenable: list,
+          builder: (_, _, _) {
+            final saved = list.contains(item);
+            return IconButton.outlined(
+              tooltip: list.label(saved: saved),
+              onPressed: () => toggleSaved(context, list, item),
+              icon: Icon(list.icon(saved: saved)));
+          }),
       IconButton.outlined(
         tooltip: s.moreInfo, onPressed: onOpen, icon: const Icon(Icons.info_outline)),
     ]);

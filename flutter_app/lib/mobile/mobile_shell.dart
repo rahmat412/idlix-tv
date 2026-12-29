@@ -59,6 +59,7 @@ class _MobileShellState extends State<MobileShell> {
     if (i == 0 || i == 4) WatchHistorySync.instance.refresh();
     if (i == 0) {
       MyList.instance.refresh();
+      Favourites.instance.refresh();
       Notifications.instance.refresh();
     }
   }
