@@ -74,6 +74,29 @@ class SearchRepository implements IdlixRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Tells the story of every title, and remembers which were asked for.
+class StoryRepository implements IdlixRepository {
+  Duration delay = Duration.zero;
+  bool known = true;
+  final asked = <String>[];
+
+  Future<T?> _answer<T>(String name, T detail) async {
+    asked.add(name);
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    return known ? detail : null;
+  }
+
+  @override
+  Future<MovieDetail?> movieDetail(String slug) => _answer(slug, MovieDetail(
+    title: slug, overview: 'Story of $slug', releaseDate: '2020-01-01', runtime: 90,
+    genres: const [Genre(name: 'Drama')]));
+  @override
+  Future<SeriesDetail?> seriesDetail(String slug) => _answer('series $slug', SeriesDetail(
+    title: slug, overview: 'Story of $slug', firstAirDate: '2021-01-01', numberOfSeasons: 2));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Knows one film.
 class FilmRepository implements IdlixRepository {
   @override

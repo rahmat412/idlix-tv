@@ -32,9 +32,10 @@ class TvFocusable extends StatefulWidget {
     this.onKeyEvent,
     this.semanticLabel,
     this.selected,
+    this.onFocused,
   });
   final Widget Function(BuildContext context, bool focused) builder;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onFocused;
   final bool autofocus;
   final FocusNode? focusNode;
 
@@ -64,12 +65,20 @@ class _TvFocusableState extends State<TvFocusable> {
   void _onFocus(bool focused) {
     setState(() => _focused = focused);
     if (!focused) return;
+    widget.onFocused?.call();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Reveals the item in its row and the row on the page.
+      const duration = Duration(milliseconds: 180);
       final whole = TvReveal.of(context);
-      Scrollable.ensureVisible(whole ?? context,
-        alignment: whole == null ? 0.4 : 0, duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+      if (whole == null) {
+        // Reveals the item in its row and the row on the page.
+        Scrollable.ensureVisible(
+          context, alignment: 0.4, duration: duration, curve: Curves.easeOut);
+        return;
+      }
+      Scrollable.maybeOf(context, axis: Axis.horizontal)?.position.ensureVisible(
+        context.findRenderObject()!, alignment: 0.4, duration: duration, curve: Curves.easeOut);
+      Scrollable.ensureVisible(whole, duration: duration, curve: Curves.easeOut);
     });
   }
 
@@ -100,7 +109,7 @@ class TvLoading extends StatelessWidget {
   Widget build(BuildContext context) => Focus(autofocus: true, child: child);
 }
 
-enum TvButtonStyle { primary, dark, ghost, light }
+enum TvButtonStyle { primary, dark, ghost }
 
 class TvButton extends StatelessWidget {
   const TvButton({
@@ -125,13 +134,12 @@ class TvButton extends StatelessWidget {
     builder: (_, focused) {
       final red = selected || style == TvButtonStyle.primary;
       final (bg, fg) = focused
-          ? red || style == TvButtonStyle.light
+          ? red
                 ? (AppColors.red, Colors.white)
                 : (Colors.white, Colors.black)
           : red
           ? (AppColors.red, Colors.white)
           : switch (style) {
-              TvButtonStyle.light => (Colors.white, Colors.black),
               TvButtonStyle.ghost => (Colors.transparent, AppColors.textMuted),
               _ => (AppColors.tvGray, AppColors.textMuted),
             };
@@ -159,16 +167,39 @@ class TvButton extends StatelessWidget {
     });
 }
 
+/// Makes [child] slightly larger while the remote is on it.
+class TvGrow extends StatelessWidget {
+  const TvGrow(this.focused, {super.key, required this.child});
+  final bool focused;
+  final Widget child;
+
+  static const scale = 1.06;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+    scale: focused ? scale : 1,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
+    curve: Curves.easeOut,
+    // Painted once and then only resized, for slow TVs.
+    child: RepaintBoundary(child: child));
+}
+
 /// Card whose border lights up when focused.
 class TvCard extends StatelessWidget {
   const TvCard({
     super.key, required this.child, required this.onPressed, this.width, this.height,
     this.autofocus = false, this.focusNode, this.color = AppColors.tvCard, this.selected = false,
-    this.onKeyEvent,
+    this.onKeyEvent, this.grows = false, this.onFocused,
   });
   final FocusOnKeyEventCallback? onKeyEvent;
   final Widget child;
   final VoidCallback onPressed;
+  final VoidCallback? onFocused;
+
+  /// Needs some room around the card.
+  final bool grows;
   final double? width, height;
   final bool autofocus, selected;
   final FocusNode? focusNode;
@@ -178,26 +209,30 @@ class TvCard extends StatelessWidget {
   Widget build(BuildContext context) => TvFocusable(
     onPressed: onPressed,
     onKeyEvent: onKeyEvent,
+    onFocused: onFocused,
     autofocus: autofocus,
     focusNode: focusNode,
     selected: selected ? true : null,
-    builder: (_, focused) => Container(
-      width: width,
-      height: height,
-      clipBehavior: Clip.antiAlias,
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          width: 2,
-          color: focused
-              ? Colors.white
-              : selected
-              ? AppColors.red
-              : Colors.transparent)),
-      decoration: BoxDecoration(
-        color: selected ? AppColors.red.withValues(alpha: 0.25) : color,
-        borderRadius: BorderRadius.circular(8)),
-      child: child));
+    builder: (_, focused) {
+      final card = Container(
+        width: width,
+        height: height,
+        clipBehavior: Clip.antiAlias,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            width: 2,
+            color: focused
+                ? Colors.white
+                : selected
+                ? AppColors.red
+                : Colors.transparent)),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.red.withValues(alpha: 0.25) : color,
+          borderRadius: BorderRadius.circular(8)),
+        child: child);
+      return grows ? TvGrow(focused, child: card) : card;
+    });
 }
 
 /// Moves the focus line by line within [child]. Flutter's own search falls back
