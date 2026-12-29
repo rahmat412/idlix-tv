@@ -10,29 +10,11 @@ import 'package:idlix/core/repository/my_list_api.dart';
 import 'package:idlix/core/store/auth_session_store.dart';
 
 import '../fake_my_list_api.dart';
+import '../local_server.dart';
 import '../support.dart';
 
 const _film = MediaItem(id: 'f', title: 'Film', slug: 'film-2026');
 const _show = MediaItem(id: 's', title: 'Show', slug: 'show', contentType: 'tv_series');
-
-class _ToLocalServer extends HttpOverrides {
-  _ToLocalServer(this.port);
-  final int port;
-  @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      _LocalClient(super.createHttpClient(context), port);
-}
-
-class _LocalClient implements HttpClient {
-  _LocalClient(this._real, this._port);
-  final HttpClient _real;
-  final int _port;
-  @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) =>
-      _real.openUrl(method, url.replace(scheme: 'http', host: '127.0.0.1', port: _port));
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -205,7 +187,7 @@ void main() {
       await r.response.close();
     });
     final before = HttpOverrides.current;
-    HttpOverrides.global = _ToLocalServer(server.port);
+    HttpOverrides.global = ToLocalServer(server.port);
     addTearDown(() {
       HttpOverrides.global = before;
       return server.close(force: true);

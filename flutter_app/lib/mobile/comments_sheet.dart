@@ -6,6 +6,8 @@ import '../l10n/strings.dart';
 import '../ui/app_colors.dart';
 import '../ui/comment_view.dart';
 import '../ui/placeholders.dart';
+import '../ui/title_standing.dart';
+import 'comment_composer.dart';
 
 /// The first comment on a title page, that opens all of them.
 class CommentsCard extends StatelessWidget {
@@ -72,18 +74,85 @@ class _Comments extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: feed,
-    builder: (context, _) => CustomScrollView(controller: scroll, slivers: [
-      PinnedHeaderSliver(child: _header(context)),
-      SliverPadding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(context).bottom),
-        sliver: SliverList.builder(
-          itemCount: feed.comments.length + 1,
-          itemBuilder: (_, i) => i < feed.comments.length
-              ? Opacity(
-                  key: ValueKey(feed.comments[i].id),
-                  opacity: feed.loading ? 0.4 : 1, child: _thread(feed.comments[i]))
-              : _end())),
+    builder: (context, _) => Column(children: [
+      Expanded(
+        child: CustomScrollView(controller: scroll, slivers: [
+          PinnedHeaderSliver(child: _header(context)),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sliver: SliverList.builder(
+              itemCount: feed.comments.length + 1,
+              itemBuilder: (_, i) => i < feed.comments.length
+                  ? Opacity(
+                      key: ValueKey(feed.comments[i].id),
+                      opacity: feed.loading ? 0.4 : 1,
+                      child: _thread(context, feed.comments[i]))
+                  : _end())),
+        ])),
+      _writeBar(context),
     ]));
+
+  Widget _writeBar(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Material(
+          color: AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showComposer(context, feed),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Text(S.current.addComment,
+                style: const TextStyle(fontSize: 13, color: AppColors.textMuted))))))));
+
+  /// Like, reply, and what the author can do with it.
+  Widget? _actions(BuildContext context, Comment comment, {required bool closed}) {
+    if (comment.removed || comment.id.isEmpty) return null;
+    final s = S.current, mine = feed.isMine(comment);
+    final style = TextButton.styleFrom(
+      foregroundColor: AppColors.textMuted,
+      minimumSize: const Size(44, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: const TextStyle(fontSize: 12));
+    return Transform.translate(
+      offset: const Offset(-8, 0),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (!comment.waiting && (!mine || comment.likes > 0))
+          Semantics(
+            label: s.like,
+            selected: comment.liked,
+            child: TextButton.icon(
+              style: style,
+              // Nobody can like a comment of their own.
+              onPressed: mine ? null : () => toggleCommentLike(context, feed, comment),
+              icon: Icon(comment.liked ? Icons.favorite : Icons.favorite_border, size: 16,
+                color: comment.liked ? AppColors.red : AppColors.textMuted),
+              label: Text(comment.likes > 0 ? compactCount(comment.likes) : s.like))),
+        if (!comment.waiting && !closed)
+          TextButton(
+            style: style,
+            onPressed: () => showComposer(context, feed, replyTo: comment),
+            child: Text(s.reply)),
+        if (mine)
+          PopupMenuButton<bool>(
+            padding: EdgeInsets.zero,
+            iconSize: 18,
+            iconColor: AppColors.textMuted,
+            onSelected: (edit) => edit
+                ? showComposer(context, feed, edit: comment)
+                : confirmDelete(context, feed, comment),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: true, child: Text(s.edit)),
+              PopupMenuItem(value: false, child: Text(s.delete)),
+            ]),
+      ]));
+  }
 
   Widget _header(BuildContext context) {
     final s = S.current;
@@ -148,15 +217,16 @@ class _Comments extends StatelessWidget {
     side: BorderSide.none,
     onSelected: (_) => onTap());
 
-  Widget _thread(Comment comment) => Padding(
-    padding: const EdgeInsets.only(top: 12),
+  Widget _thread(BuildContext context, Comment comment) => Padding(
+    padding: const EdgeInsets.only(top: 10),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      CommentView(comment),
+      CommentView(comment, actions: _actions(context, comment, closed: comment.closed)),
       for (final reply in comment.replies)
         Padding(
           key: ValueKey(reply.id),
-          padding: const EdgeInsets.only(left: 40, top: 8),
-          child: CommentView(reply, isReply: true)),
+          padding: const EdgeInsets.only(left: 40, top: 4),
+          child: CommentView(reply, isReply: true,
+            actions: _actions(context, reply, closed: comment.closed))),
       if (comment.hiddenReplies > 0)
         Padding(
           padding: const EdgeInsets.only(left: 32),

@@ -105,15 +105,24 @@ void main() {
     const ini = '''
 ; comment
 [TV]
-version = "1.0.14"
+version = "v1.0.14"
 link=https://example.com/tv.apk
+sha256=AB
 [Mobile]
-version=v1.1.0
+version=1.1.0
 link='https://example.com/m.apk?a=b'
+sha256=cd
+[Linux]
+version=1.1.0
+link=http://example.com/a.tar.gz
+sha256=ef
 ''';
-    expect(ReleaseIni.parse(ini, AppPlatform.tv), (version: '1.0.14', link: 'https://example.com/tv.apk'));
+    expect(ReleaseIni.parse(ini, AppPlatform.tv),
+      (version: '1.0.14', link: 'https://example.com/tv.apk', sha256: 'ab'));
     expect(ReleaseIni.parse(ini, AppPlatform.mobile)!.link, 'https://example.com/m.apk?a=b');
-    expect(ReleaseIni.parse('[TV]\nversion=1', AppPlatform.tv), isNull);
+    expect(ReleaseIni.parse(ini, AppPlatform.linux), isNull);
+    expect(ReleaseIni.parse(ini, AppPlatform.macos), isNull);
+    expect(ReleaseIni.parse('[TV]\nversion=1\nlink=https://a.b', AppPlatform.tv), isNull);
     expect(ReleaseIni.compare('1.0.10', '1.0.9'), 1);
     expect(ReleaseIni.compare('v1.0', '1.0.0'), 0);
     expect(ReleaseIni.isUpdateRequired('1.0.9', 'v1.0.9'), isFalse);

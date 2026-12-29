@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_info.dart';
 import '../core/repository/my_list.dart';
 import '../core/repository/notifications.dart';
 import '../core/repository/watch_history_sync.dart';
 import '../core/update/update_manager.dart';
 import '../l10n/strings.dart';
+import '../ui/update_dialog.dart';
+import 'settings_page.dart' show updateButton;
 import '../ui/app_colors.dart';
 import 'card_row.dart';
 import 'catalog_page.dart';
@@ -62,24 +63,10 @@ class _MobileShellState extends State<MobileShell> {
     }
   }
 
-  Future<void> _promptUpdate() async {
-    final m = UpdateManager.instance;
-    final state = m.value;
-    if (!m.showPrompt.value || state is! UpdateReady) return;
-    m.showPrompt.value = false;
-    final s = S.current;
-    final install = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        icon: const Icon(Icons.system_update, color: AppColors.red),
-        title: Text(s.updateDialogTitle(state.version)),
-        content: Text(s.updateDialogMessage(s.appName, state.version, AppInfo.version)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(s.updateDialogLater)),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true), child: Text(s.updateDialogInstallNow)),
-        ]));
-    if (install == true) await m.install();
+  void _promptUpdate() {
+    if (!UpdateManager.instance.showPrompt.value) return;
+    UpdateManager.instance.showPrompt.value = false;
+    showUpdate(context, updateButton);
   }
 
   Widget _page(int i) => widget.pageBuilder?.call(i) ?? switch (i) {

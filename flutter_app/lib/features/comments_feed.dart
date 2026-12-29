@@ -3,8 +3,13 @@ import 'package:flutter/foundation.dart';
 import '../core/models/comment.dart';
 import '../core/net/api_client.dart';
 import '../core/repository/idlix_repository.dart';
+import '../core/store/auth_session_store.dart';
 
 enum CommentSort { best, top, latest }
+
+/// What the website said about a refusal, or [fallback].
+String commentProblem(Object e, String fallback) =>
+    e is HttpStatusException && e.status < 500 && e.context.isNotEmpty ? e.context : fallback;
 
 /// A film, a series or a single episode.
 typedef CommentTarget = ({String type, String id, String label});
@@ -19,6 +24,7 @@ class CommentsFeed extends ChangeNotifier {
       _next = other._next, _limit = other._limit;
 
   static const _pageSize = 20, _largestPage = 50;
+  static const maxLength = 1000;
 
   final IdlixRepository _repo;
   CommentTarget? target;
@@ -31,6 +37,10 @@ class CommentsFeed extends ChangeNotifier {
   bool loadingMore = false;
   bool failed = false;
   final loadingReplies = <String>{};
+
+  /// Written but not posted yet.
+  String draft = '';
+  final _voting = <String>{};
   String? _next;
   int _limit = _pageSize;
   int _generation = 0;
@@ -130,12 +140,87 @@ class CommentsFeed extends ChangeNotifier {
     _notify();
   }
 
+  bool isMine(Comment comment) =>
+      comment.userId.isNotEmpty && comment.userId == AuthSessionStore.instance.value?.id;
+
+  /// Shows at once, and is taken back when the website refuses it.
+  Future<void> toggleLike(Comment comment) async {
+    if (!_voting.add(comment.id)) return;
+    void set(bool liked) => _change(comment.id, (c) => c.liked == liked
+        ? c
+        : c.copyWith(liked: liked, likes: c.likes + (liked ? 1 : -1)));
+    set(!comment.liked);
+    try {
+      await _repo.likeComment(comment.id, liked: !comment.liked);
+    } catch (_) {
+      set(comment.liked);
+      rethrow;
+    } finally {
+      _voting.remove(comment.id);
+    }
+  }
+
+  /// Posts a comment, or an answer to the comment or reply [to].
+  Future<void> post(String text, {int? rating, Comment? to}) async {
+    final on = target!;
+    final thread = to == null ? null : _threadOf(to.id);
+    final posted = await _repo.postComment(
+      type: on.type, id: on.id, text: text, rating: rating,
+      replyTo: to, nested: to != null && to.id != thread?.id);
+    if (on != target) return;
+    if (posted.id.isEmpty) return refresh();
+    if (thread != null) {
+      return _change(thread.id, (c) => c.copyWith(
+        replies: [...c.replies, posted], replyCount: c.replyCount + 1));
+    }
+    if (!reviewsOnly || rating != null) comments = [posted, ...comments];
+    summary = summary.plus(1);
+    _notify();
+  }
+
+  Future<void> edit(Comment comment, String text) async {
+    await _repo.editComment(comment.id, text);
+    _change(comment.id, (c) => c.copyWith(text: text, edited: true));
+  }
+
+  /// A comment with replies leaves its place behind, as on the website.
+  Future<void> delete(Comment comment) async {
+    await _repo.deleteComment(comment.id);
+    final thread = _threadOf(comment.id);
+    if (thread == null) return;
+    if (thread.id != comment.id) {
+      _change(thread.id, (c) => c.copyWith(
+        replies: [for (final r in c.replies) if (r.id != comment.id) r],
+        replyCount: c.replyCount - 1));
+    } else if (thread.replyCount > 0) {
+      _change(thread.id, (c) => c.copyWith(removed: true));
+    } else {
+      comments = [for (final c in comments) if (c.id != comment.id) c];
+    }
+    summary = summary.plus(-1);
+    _notify();
+  }
+
+  Comment? _threadOf(String id) => comments
+      .where((c) => c.id == id || c.replies.any((r) => r.id == id)).firstOrNull;
+
+  void _change(String id, Comment Function(Comment) change) {
+    comments = [
+      for (final c in comments)
+        c.id == id
+            ? change(c)
+            : c.copyWith(replies: [for (final r in c.replies) r.id == id ? change(r) : r]),
+    ];
+    _notify();
+  }
+
   static Comment _withMore(Comment comment, List<Comment> found) {
     final known = {for (final r in comment.replies) r.id};
     final added = [for (final r in found) if (known.add(r.id)) r];
     final all = [...comment.replies, ...added];
     // Replies can disappear meanwhile; the button must not ask for them forever.
-    return comment.withReplies(all, added.isEmpty ? all.length : comment.replyCount);
+    return comment.copyWith(
+      replies: all, replyCount: added.isEmpty ? all.length : comment.replyCount);
   }
 
   void _notify() {

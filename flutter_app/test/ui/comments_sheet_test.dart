@@ -1,7 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/models/comment.dart';
 import 'package:idlix/core/net/api_client.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/features/comments_feed.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/mobile/comments_sheet.dart';
@@ -15,6 +17,27 @@ const _show = (type: 'tv_series', id: 'x', label: 'Whole series');
 class _Repository extends SeriesRepository {
   int asked = 0;
   bool failing = false;
+  final sent = <String>[];
+
+  void _take(String request) {
+    sent.add(request);
+    if (failing) throw const HttpStatusException(403, 'Please wait a minute');
+  }
+
+  @override
+  Future<void> likeComment(String id, {required bool liked}) async => _take('like $id $liked');
+  @override
+  Future<void> editComment(String id, String text) async => _take('edit $id $text');
+  @override
+  Future<void> deleteComment(String id) async => _take('delete $id');
+  @override
+  Future<Comment> postComment({
+    required String type, required String id, required String text,
+    int? rating, Comment? replyTo, bool nested = false,
+  }) async {
+    _take('post $text $rating ${replyTo?.id}');
+    return Comment(id: replyTo == null ? 'new' : 'reply', text: text, author: 'Me', userId: 'me', rating: rating);
+  }
 
   @override
   Future<CommentPage> comments({
@@ -108,5 +131,94 @@ void main() {
     await t.tap(find.text(s.retry));
     await t.pumpAndSettle();
     expect(find.text('Text 1').hitTestable(), findsOneWidget);
+  });
+
+  Finder inSheet(Finder f) =>
+      find.descendant(of: find.byType(DraggableScrollableSheet), matching: f);
+
+  for (final (size, scale) in [(const Size(360, 740), 1.0), (const Size(360, 740), 1.6)]) {
+    testWidgets('likes, writes, rates, replies, changes and deletes (text x$scale)', (t) async {
+      await resetStores();
+      AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'me'));
+      addTearDown(AuthSessionStore.instance.setGuest);
+      await open(t, size, height: 0.9, textScale: scale);
+      await t.tap(inSheet(find.text(s.like)).first);
+      await t.pumpAndSettle();
+      expect(site.sent, ['like 0 true']);
+      expect(inSheet(find.byIcon(Icons.favorite)), findsOneWidget);
+
+      await t.tap(find.text(s.addComment));
+      await t.pumpAndSettle();
+      t.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await t.pumpAndSettle();
+      expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, s.postComment)).onPressed, isNull);
+      await t.enterText(find.byType(TextField), 'Mine');
+      await t.tap(find.bySemanticsLabel(s.rate(8)));
+      await t.pump();
+      expect(find.text('8/10'), findsOneWidget);
+      expect(t.getRect(find.widgetWithText(FilledButton, s.postComment)).bottom, lessThan(440));
+      site.failing = true;
+      await t.tap(find.text(s.postComment));
+      await t.pumpAndSettle();
+      expect(find.text('Please wait a minute'), findsOneWidget);
+      await t.tap(find.text(s.cancel));
+      await t.pumpAndSettle();
+      site.failing = false;
+      await t.tap(find.text(s.addComment));
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Mine');
+      await t.tap(find.text(s.postComment));
+      await t.pumpAndSettle();
+      t.view.viewInsets = FakeViewPadding.zero;
+      await t.pumpAndSettle();
+      expect(inSheet(find.text('Mine')), findsOneWidget);
+
+      await t.tap(inSheet(find.text(s.reply)).at(1));
+      await t.pumpAndSettle();
+      expect(find.text(s.replyTo('Author 0')), findsOneWidget);
+      expect(find.bySemanticsLabel(s.rate(8)), findsNothing);
+      await t.enterText(find.byType(TextField), 'Answer');
+      await t.pump();
+      await t.tap(find.text(s.postComment));
+      await t.pumpAndSettle();
+
+      final menu = inSheet(find.byType(PopupMenuButton<bool>)).first;
+      await t.tap(menu);
+      await t.pumpAndSettle();
+      await t.tap(find.text(s.edit));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Changed');
+      await t.pump();
+      await t.tap(find.text(s.save));
+      await t.pumpAndSettle();
+      expect(inSheet(find.text('Changed')), findsOneWidget);
+      await t.tap(menu);
+      await t.pumpAndSettle();
+      await t.tap(find.text(s.delete));
+      await t.pumpAndSettle();
+      expect(find.text(s.deleteCommentTitle), findsOneWidget);
+      await t.tap(find.widgetWithText(FilledButton, s.delete));
+      await t.pumpAndSettle();
+      expect(inSheet(find.text('Changed')), findsNothing);
+      expect(site.sent.skip(1), [
+        'post Mine 8 null', 'post Mine null null', 'post Answer null 0',
+        'edit new Changed', 'delete new',
+      ]);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('without an account it offers to sign in', (t) async {
+    await resetStores();
+    await open(t, const Size(360, 740));
+    await t.tap(inSheet(find.text(s.like)).first);
+    await t.pumpAndSettle();
+    expect(find.text(s.signInToComment), findsOneWidget);
+    await t.tap(find.text(s.cancel));
+    await t.pumpAndSettle();
+    await t.tap(find.text(s.addComment));
+    await t.pumpAndSettle();
+    expect(find.text(s.signInToComment), findsOneWidget);
+    expect(site.sent, isEmpty);
   });
 }

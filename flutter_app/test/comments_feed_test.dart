@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idlix/core/models/catalog.dart';
 import 'package:idlix/core/models/comment.dart';
+import 'package:idlix/core/models/auth.dart';
 import 'package:idlix/core/net/api_client.dart';
+import 'package:idlix/core/store/auth_session_store.dart';
 import 'package:idlix/features/comments_feed.dart';
 import 'package:idlix/l10n/strings.dart';
 import 'package:idlix/ui/title_standing.dart';
@@ -14,6 +16,28 @@ CommentTarget _episode(int n) => (type: 'episode', id: 'e$n', label: 'S1E$n');
 class _Repository extends SeriesRepository {
   final asked = <String>[];
   int expire = 0, fail = 0;
+  HttpStatusException? refusal;
+  final sent = <String>[];
+
+  Future<void> _take(String request) async {
+    sent.add(request);
+    if (refusal case final e?) throw e;
+  }
+
+  @override
+  Future<void> likeComment(String id, {required bool liked}) => _take('like $id $liked');
+  @override
+  Future<void> editComment(String id, String text) => _take('edit $id $text');
+  @override
+  Future<void> deleteComment(String id) => _take('delete $id');
+  @override
+  Future<Comment> postComment({
+    required String type, required String id, required String text,
+    int? rating, Comment? replyTo, bool nested = false,
+  }) async {
+    await _take('post $type $id $text $rating ${replyTo?.id} $nested');
+    return Comment(id: 'new${sent.length}', text: text, userId: 'me', rating: rating);
+  }
 
   @override
   Future<CommentPage> comments({
@@ -134,8 +158,84 @@ void main() {
     expect((c.text, c.author, c.role, c.rating, c.likes), ('Good', 'Ann', 'moderator', 10, 3));
     expect(c.avatarUrl, 'https://z4.idlixku.com/uploads/avatar/a.webp');
     expect(c.hiddenReplies, 1);
+    final own = CommentPage.fromJson({
+      'viewerPending': [{'id': 'p', 'userId': 'me'}],
+      'data': [{'id': 'd', 'userVote': 1, 'repliesDisabled': true, 'isEdited': true}],
+    }).comments;
+    expect((own.first.waiting, own.first.userId), (true, 'me'));
+    expect((own.last.waiting, own.last.liked, own.last.closed, own.last.edited),
+      (false, true, true, true));
     expect([for (final r in c.replies) (r.author, r.replyTo, r.removed)],
       [('bob', null, false), ('', 'Bob', true)]);
+  });
+
+  group('taking part', () {
+    setUp(() async {
+      await resetStores();
+      AuthSessionStore.instance.setAuthenticated(const IdlixUser(id: 'me'));
+      feed.show(target: _show);
+      await pumpEventQueue();
+    });
+    tearDown(AuthSessionStore.instance.setGuest);
+    Comment first() => feed.comments.first;
+
+    test('a like shows at once and is taken back when refused', () async {
+      final saved = feed.toggleLike(first());
+      expect((first().liked, first().likes), (true, 1));
+      await feed.toggleLike(first());
+      await saved;
+      expect(repo.sent, ['like x-0 true']);
+      await feed.toggleLike(first());
+      expect((first().liked, first().likes, repo.sent.last), (false, 0, 'like x-0 false'));
+      repo.refusal = const HttpStatusException(429, 'Slow down');
+      await expectLater(feed.toggleLike(first()), throwsA(isA<HttpStatusException>()));
+      expect((first().liked, first().likes), (false, 0));
+    });
+
+    test('a comment, its replies and their end', () async {
+      await feed.post('Hello', rating: 8);
+      expect((first().text, first().rating, feed.summary.total), ('Hello', 8, 91));
+      expect(feed.isMine(first()), isTrue);
+      expect(feed.isMine(feed.comments[1]), isFalse);
+      await feed.post('Reply', to: first());
+      await feed.post('Reply to that', to: first().replies.single);
+      expect(repo.sent, [
+        'post tv_series x Hello 8 null false', 'post tv_series x Reply null new1 false',
+        'post tv_series x Reply to that null new2 true',
+      ]);
+      expect((first().replyCount, first().replies.last.text), (2, 'Reply to that'));
+
+      await feed.edit(first().replies.last, 'Changed');
+      expect((first().replies.last.text, first().replies.last.edited), ('Changed', true));
+      await feed.delete(first().replies.last);
+      expect((first().replyCount, first().replies.length), (1, 1));
+      await feed.delete(first());
+      expect((first().id, first().removed), ('new1', true));
+    });
+
+    test('a comment without replies disappears', () async {
+      await feed.post('Hello');
+      await feed.delete(first());
+      expect((ids().first, feed.summary.total), ('x-0', 90));
+    });
+
+    test('a refusal leaves the list alone', () async {
+      repo.refusal = const HttpStatusException(403, 'You cannot comment');
+      final before = ids();
+      await expectLater(feed.post('Hello'), throwsA(isA<HttpStatusException>()));
+      await expectLater(feed.delete(first()), throwsA(isA<HttpStatusException>()));
+      expect(ids(), before);
+      expect(commentProblem(repo.refusal!, 'other'), 'You cannot comment');
+      expect(commentProblem(const HttpStatusException(503, 'nginx'), 'other'), 'other');
+    });
+
+    test('an answer for a title that was left is not shown', () async {
+      final posted = feed.post('Hello');
+      feed.show(target: _episode(1));
+      await posted;
+      await pumpEventQueue();
+      expect(ids().first, 'e1-0');
+    });
   });
 
   test('details read well in both languages', () {
